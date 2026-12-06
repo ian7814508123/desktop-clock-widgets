@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Linzin 桌面时钟</string>
+
+    <string name="initial_prompt_fold">请将手机半折\n以在外屏幕启用桌面时钟</string>
+
+    <!-- 小折叠提示对话框 -->
+    <string name="clamshell_notice_title">上下小折叠使用提示</string>
+    <string name="clamshell_notice_desc">检测到您当前使用的是上下翻折的小折叠屏手机。\n\n目前多数品牌受限于原厂系统限制，半折后可能无法在外屏顺利接续显示时钟（目前实测仅 Motorola razr 40 Ultra 及更新的机型支持外屏正常接续）。\n\n您可以先尝试将手机半折看看；若外屏无法正常显示，建议您完全展开手机，并以横向放置方式使用内屏时钟。</string>
+    <string name="clamshell_notice_btn_try">我知道了，我试试看</string>
+    <string name="clamshell_notice_btn_fail">外屏无法正常显示</string>
+
+    <!-- 手势教学引导遮罩 -->
+    <string name="tutorial_title">手势操作指南</string>
+    <string name="tutorial_single_tap_title">单指轻触</string>
+    <string name="tutorial_single_tap_desc">唤出设置与界面锁定按钮</string>
+    <string name="tutorial_double_tap_title">单指双击</string>
+    <string name="tutorial_double_tap_desc">切换秒数显示 / 隐藏</string>
+    <string name="tutorial_two_finger_tap_title">双指轻触</string>
+    <string name="tutorial_two_finger_tap_desc">切换时钟表盘样式</string>
+    <string name="tutorial_swipe_title">上下滑动</string>
+    <string name="tutorial_swipe_desc">在区块内无缝切换分页</string>
+    <string name="tutorial_do_not_show_again">不再显示</string>
+    <string name="tutorial_btn_close">我知道了</string>
+
+    <!-- 版面引导提示遮罩 -->
+    <string name="layout_tip_title">探索多种屏幕版面</string>
+    <string name="layout_tip_desc">除了全屏时钟外，你随时可以在“设置”中切换为双区块版面，一边看时钟、一边同步掌握迷你日历与即时天气！</string>
+    <string name="layout_tip_single">单一区块</string>
+    <string name="layout_tip_dual_left">双区块 (左大右小)</string>
+    <string name="layout_tip_dual_right">双区块 (右大左小)</string>
+
+    <!-- 非折叠设备彩蛋与提示 -->
+    <string name="btn_not_foldable">不是大折叠机？</string>
+    <string name="toast_liar_foldable">别骗人了，你明明就是大折</string>
+    <string name="pref_hinge_unsupported">此设备不具备转轴传感器，非折叠机</string>
+    <string name="non_fold_dialog_title">哎呀...真可惜呢...</string>
+    <string name="non_fold_dialog_desc">此 APP 是针对大折叠机所设计的，一般手机不具备读取转轴角度数值功能，是没办法触发进入桌面时钟模式的。\n但...如果你愿意帮我冲一下人气，追踪我的社群平台，那我或许可以考虑给你个例外...🤔</string>
+    <string name="non_fold_btn_reject">满脑子都只想到自己呢</string>
+    <string name="non_fold_btn_accept">求求你，我什么都愿意做的</string>
+    <string name="toast_reject_1">真不敢相信...</string>
+    <string name="toast_reject_2">你是来找我吵架的吗？</string>
+    <string name="toast_reject_3">（跪着哭泣）</string>
+    <string name="toast_accept_thanks">感谢您让我占用宝贵的时间！</string>
+    <string name="toast_accept_permanent">好啦，以后不提醒你了，尽情使用吧！</string>
+
+    <!-- 设置对话框：版面布局设置 -->
+    <string name="settings_title">时钟设置</string>
+    <string name="layout_section_title">屏幕区块布局</string>
+    <string name="layout_single">单区块模式 (100% 全屏)</string>
+    <string name="layout_dual_left">双区块模式 (左大 70% : 右小 30%)</string>
+    <string name="layout_dual_right">双区块模式 (左小 30% : 右大 70%)</string>
+
+    <!-- 设置对话框：天气信息设置 -->
+    <string name="pref_weather_title">启用当地天气信息</string>
+    <string name="pref_weather_desc">在次要小区块显示当前天气与 4 小时预报 (开启将请求位置权限)</string>
+    <string name="temp_unit_switch">温标切换</string>
+    <string name="temp_unit_c">摄氏度 (°C)</string>
+    <string name="temp_unit_f">华氏度 (°F)</string>
+    <string name="city_default">新竹市</string>
+    <string name="current_location">当前位置</string>
+    <string name="weather_disabled_title">尚未启用天气信息</string>
+    <string name="weather_disabled_desc">请点击右上角 ⚙ 设置\n开启“启用当地天气信息”\n并授予位置权限即可显示</string>
+    <string name="weather_unavailable_title">尚未获取天气信息</string>
+    <string name="weather_unavailable_desc">目前无法获取定位或网络数据\n点击此处手动刷新</string>
+    <string name="weather_refreshing_title">正在更新天气信息…</string>
+
+    <!-- 设置对话框：日历行程设置 -->
+    <string name="pref_calendar_title">显示日历近期行程</string>
+    <string name="pref_calendar_desc">在月历小区块列出未来 48 小时内最多 3 笔行程 (开启将请求日历读取权限)</string>
+    <string name="event_all_day_today">今天 全天</string>
+    <string name="event_all_day">全天</string>
+    <string name="event_untitled">无标题</string>
+
+    <!-- 设置对话框：时钟显示偏好与角落信息 -->
+    <string name="pref_24h_title">24 小时制</string>
+    <string name="pref_24h_desc_on">已启用 (隐藏 AM/PM)</string>
+    <string name="pref_24h_desc_off">12 小时制 (显示 AM/PM)</string>
+    <string name="pref_battery_title">显示电量信息</string>
+    <string name="pref_battery_desc">在画面左上角常驻显示 % 数与电池状态</string>
+    <string name="pref_corner_date_title">显示角落日期</string>
+    <string name="pref_corner_date_desc">在时钟左下角显示当前日期星期标签</string>
+    <string name="pref_hinge_title">显示转轴角度 (Hinge)</string>
+    <string name="pref_hinge_desc">在时钟右下角显示实时转轴折叠角度</string>
+
+    <!-- 语言设置 -->
+    <string name="pref_language_title">语言设置</string>
+    <string name="pref_language_desc">切换应用显示语言</string>
+    <string name="lang_follow_system">跟随系统设置</string>
+    <string name="lang_zh_tw">繁體中文</string>
+    <string name="lang_zh_cn">简体中文</string>
+    <string name="lang_ja">日本語</string>
+    <string name="lang_en">English</string>
+
+    <!-- 设置对话框：屏幕防护、亮度与休眠控制 -->
+    <string name="pref_burn_in_title">屏幕防烧屏机制</string>
+    <string name="pref_burn_in_desc">定时微幅抖动画面像素以保护 OLED 屏幕 (默认开启)</string>
+    <string name="pref_flip_180_title">强制画面 180° 翻转</string>
+    <string name="pref_flip_180_desc">锁定屏幕旋转并翻转 180°，修正小折叠屏外屏或帐篷模式画面倒置问题</string>
+    <string name="pref_cutout_title">全屏延伸至挖孔区域</string>
+    <string name="pref_cutout_desc">关闭后将在镜头挖孔侧保留黑边，避免遮挡角落信息</string>
+    <string name="pref_brightness_title">手动调整亮度</string>
+    <string name="pref_brightness_desc_manual">自定义窗口亮度</string>
+    <string name="pref_brightness_desc_auto">跟随系统自动设置</string>
+    <string name="brightness_value">亮度数值</string>
+    <string name="pref_timeout_title">闲置自动关闭屏幕</string>
+    <string name="pref_timeout_desc">若时钟超时设置短于系统休眠，将在倒计时完毕后进入“黑屏伪休眠”以达到省电效果，轻触屏幕即可唤醒。</string>
+    <string name="timeout_1m">1 分钟</string>
+    <string name="timeout_3m">3 分钟</string>
+    <string name="timeout_10m">10 分钟</string>
+    <string name="timeout_30m">30 分钟</string>
+    <string name="timeout_1h">1 小时</string>
+    <string name="timeout_3h">3 小时</string>
+    <string name="timeout_never">无限制 (永不关闭)</string>
+
+    <!-- 设置对话框：说明指南链接 -->
+    <string name="pref_tutorial_title">手势操作指南</string>
+    <string name="pref_tutorial_desc">查看所有手势操作指令与快速切换技巧</string>
+
+    <!-- 智慧建议：切换双区块对话框 -->
+    <string name="layout_switch_dialog_title">建议开启双区块版面</string>
+    <string name="layout_switch_dialog_desc">您目前处于“单一全屏幕”时钟模式，天气与日历行程信息需在“双区块”模式下才会显示于侧边小区块。\n\n是否要同步切换为双区块版面？</string>
+    <string name="layout_switch_opt_no">否，维持单一区块</string>
+    <string name="layout_switch_opt_left">是（左大右小）</string>
+    <string name="layout_switch_opt_right">是（右大左小）</string>
+
+    <!-- 更新检查相关 -->
+    <string name="toast_update_available">发现新版本（%1$s）！请至设置页面底部下载更新</string>
+    <string name="toast_update_failed">检查更新失败，请确认网络连接</string>
+    <string name="toast_update_latest">当前已是最新版本（%1$s）</string>
+
+    <string name="settings_version_title">版本信息</string>
+    <string name="settings_version_current">当前版本：v%1$s (Build %2$s)</string>
+    <string name="settings_btn_check_update">检查更新</string>
+    <string name="settings_btn_checking_update">检查中...</string>
+    <string name="settings_update_available_title">发现新版本：%1$s</string>
+    <string name="settings_update_available_desc">新版本已在 GitHub 上发布，建议立即前往下载更新。</string>
+    <string name="settings_btn_go_to_github_releases">前往 GitHub Releases 下载</string>
+
+    <string name="legacy_android_dialog_title">旧版 Android 系统兼容性提示</string>
+    <string name="legacy_android_dialog_desc">检测到您的设备系统为 Android 12 或更早版本，部分依赖新系统 API 的功能将受限或无法运行：\n\n• 折叠屏感应：Android 10 以下不支持铰链角度与自动外屏切换，将以普通屏幕模式运行。\n• 防烧屏交错保护：像素级着色器（Shader）仅支持 Android 13 以上系统。\n• 挖孔黑边切换：刘海与挖孔边界控制仅支持 Android 9.0 以上系统。\n• 当地天气定位：旧版系统仅能读取系统缓存位置，若无法更新请先打开地图 App 定位一次。</string>
+    <string name="legacy_android_dialog_btn_ok">我知道了</string>
+
+    <string name="pref_burn_in_unsupported">需 Android 13 以上系统方可支持</string>
+    <string name="pref_cutout_unsupported">需 Android 9.0 以上系统方可支持</string>
+
+</resources>
