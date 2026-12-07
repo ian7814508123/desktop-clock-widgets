@@ -1,0 +1,506 @@
+package com.ian.deskclockwidgets.widget
+
+import android.appwidget.AppWidgetManager
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.glance.GlanceId
+import androidx.glance.GlanceModifier
+import androidx.glance.Image
+import androidx.glance.ImageProvider
+import androidx.glance.LocalContext
+import androidx.glance.LocalSize
+import androidx.glance.action.clickable
+import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.GlanceAppWidgetManager
+import androidx.glance.appwidget.SizeMode
+import androidx.glance.appwidget.action.actionStartActivity
+import androidx.glance.appwidget.cornerRadius
+import androidx.glance.appwidget.provideContent
+import androidx.glance.background
+import androidx.glance.layout.Alignment
+import androidx.glance.layout.Box
+import androidx.glance.layout.Column
+import androidx.glance.layout.ContentScale
+import androidx.glance.layout.Row
+import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxHeight
+import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.fillMaxWidth
+import androidx.glance.layout.height
+import androidx.glance.layout.padding
+import androidx.glance.layout.width
+import androidx.glance.text.FontWeight
+import androidx.glance.text.Text
+import androidx.glance.text.TextStyle
+import androidx.glance.unit.ColorProvider
+import com.ian.deskclockwidgets.ClockLayoutMode
+import com.ian.deskclockwidgets.clock.ClockCategory
+import com.ian.deskclockwidgets.clock.ClockFaceRegistry
+import com.ian.deskclockwidgets.data.CalendarRepository
+import com.ian.deskclockwidgets.data.SmallWidgetContent
+import com.ian.deskclockwidgets.data.UpcomingCalendarEvent
+import com.ian.deskclockwidgets.data.WeatherInfo
+import com.ian.deskclockwidgets.data.WeatherRepository
+import com.ian.deskclockwidgets.data.WidgetInstanceConfig
+import com.ian.deskclockwidgets.data.WidgetPreferencesRepository
+import com.ian.deskclockwidgets.ui.WidgetConfigActivity
+import com.ian.deskclockwidgets.ui.theme.resolveWidgetDynamicPalette
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlin.math.roundToInt
+
+class DeskClockGlanceWidget : GlanceAppWidget() {
+
+    companion object {
+        // 對應 WIDGET_STYLE_GUIDE.md 之響應式斷點（含摺疊機展開大螢幕）
+        private val SMALL_BAR_2X1 = DpSize(110.dp, 56.dp)
+        private val SMALL_SQUARE_2X2 = DpSize(130.dp, 130.dp)
+        private val MEDIUM_BAR_4X1 = DpSize(240.dp, 68.dp)
+        private val LARGE_DESK_4X2 = DpSize(240.dp, 148.dp)
+        private val XLARGE_FOLD_4X3 = DpSize(340.dp, 200.dp)
+    }
+
+    override val sizeMode: SizeMode = SizeMode.Responsive(
+        setOf(SMALL_BAR_2X1, SMALL_SQUARE_2X2, MEDIUM_BAR_4X1, LARGE_DESK_4X2, XLARGE_FOLD_4X3)
+    )
+
+    override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)
+        val prefsRepo = WidgetPreferencesRepository(context)
+        val initialConfig = prefsRepo.getConfig(appWidgetId)
+
+        provideContent {
+            val config by prefsRepo.configFlow(appWidgetId).collectAsState(initial = initialConfig)
+            val size = LocalSize.current
+            val ctx = LocalContext.current
+
+            val weatherInfo = if (config.showWeather) WeatherRepository(ctx).getCachedWeather() else null
+            val calendarEvents = if (config.showCalendar) CalendarRepository(ctx).fetchUpcomingEvents(3) else emptyList()
+            val batteryInfo = if (config.showBattery) readBatteryState(ctx) else null
+
+            val editIntent = Intent(ctx, WidgetConfigActivity::class.java).apply {
+                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+            }
+
+            val rootModifier = GlanceModifier
+                .fillMaxSize()
+                .background(ColorProvider(Color.Transparent))
+                .cornerRadius(20.dp)
+                .padding(4.dp)
+                .let { mod ->
+                    if (!config.isLocked) {
+                        mod.clickable(actionStartActivity(editIntent))
+                    } else {
+                        mod
+                    }
+                }
+
+            Box(
+                modifier = rootModifier,
+                contentAlignment = Alignment.Center
+            ) {
+                when {
+                    // 2x1 / 2x2 小尺寸：二選一（純時鐘 或 純小工具），避免硬塞跑版
+                    size.width < MEDIUM_BAR_4X1.width -> {
+                        SmallWidgetLayout(
+                            ctx = ctx,
+                            size = size,
+                            config = config,
+                            weather = weatherInfo,
+                            events = calendarEvents,
+                            batteryInfo = batteryInfo
+                        )
+                    }
+                    // 4x1 條狀尺寸：單區塊純時鐘 或 精簡雙區塊（70/30）
+                    size.height < LARGE_DESK_4X2.height -> {
+                        MediumBarWidgetLayout(
+                            ctx = ctx,
+                            size = size,
+                            config = config,
+                            weather = weatherInfo,
+                            events = calendarEvents,
+                            batteryInfo = batteryInfo
+                        )
+                    }
+                    // 4x2 及摺疊機展開大尺寸：完整單區塊 或 完整雙區塊（左7右3 / 右7左3）
+                    else -> {
+                        LargeDeskWidgetLayout(
+                            ctx = ctx,
+                            size = size,
+                            config = config,
+                            weather = weatherInfo,
+                            events = calendarEvents,
+                            batteryInfo = batteryInfo
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun SmallWidgetLayout(
+        ctx: Context,
+        size: DpSize,
+        config: WidgetInstanceConfig,
+        weather: WeatherInfo?,
+        events: List<UpcomingCalendarEvent>,
+        batteryInfo: Pair<Int, Boolean>?
+    ) {
+        val isCompactBar = size.height < 100.dp
+        if (config.smallWidgetContent == SmallWidgetContent.CLOCK) {
+            ClockPane(
+                ctx = ctx,
+                config = config,
+                targetWidthDp = size.width.value,
+                targetHeightDp = size.height.value,
+                batteryInfo = if (!isCompactBar) batteryInfo else null,
+                showDate = config.showCornerDate && !isCompactBar,
+                modifier = GlanceModifier.fillMaxSize()
+            )
+        } else {
+            SideToolPane(
+                ctx = ctx,
+                config = config,
+                weather = weather,
+                events = events,
+                targetWidthDp = size.width.value,
+                targetHeightDp = size.height.value,
+                compact = isCompactBar,
+                modifier = GlanceModifier.fillMaxSize()
+            )
+        }
+    }
+
+    @Composable
+    private fun MediumBarWidgetLayout(
+        ctx: Context,
+        size: DpSize,
+        config: WidgetInstanceConfig,
+        weather: WeatherInfo?,
+        events: List<UpcomingCalendarEvent>,
+        batteryInfo: Pair<Int, Boolean>?
+    ) {
+        when (config.layoutMode) {
+            ClockLayoutMode.SINGLE -> {
+                ClockPane(
+                    ctx = ctx,
+                    config = config,
+                    targetWidthDp = size.width.value,
+                    targetHeightDp = size.height.value,
+                    batteryInfo = batteryInfo,
+                    showDate = false,
+                    modifier = GlanceModifier.fillMaxSize()
+                )
+            }
+            ClockLayoutMode.DUAL_LEFT_LARGE -> {
+                Row(
+                    modifier = GlanceModifier.fillMaxSize(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    ClockPane(
+                        ctx = ctx,
+                        config = config,
+                        targetWidthDp = size.width.value * 0.68f,
+                        targetHeightDp = size.height.value,
+                        batteryInfo = batteryInfo,
+                        showDate = false,
+                        modifier = GlanceModifier.defaultWeight().fillMaxHeight()
+                    )
+                    Spacer(modifier = GlanceModifier.width(6.dp))
+                    SideToolPane(
+                        ctx = ctx,
+                        config = config,
+                        weather = weather,
+                        events = events,
+                        targetWidthDp = (size.width.value * 0.30f).coerceAtLeast(72f),
+                        targetHeightDp = size.height.value,
+                        compact = true,
+                        modifier = GlanceModifier.width((size.width.value * 0.30f).coerceAtLeast(72f).dp).fillMaxHeight()
+                    )
+                }
+            }
+            ClockLayoutMode.DUAL_RIGHT_LARGE -> {
+                Row(
+                    modifier = GlanceModifier.fillMaxSize(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    SideToolPane(
+                        ctx = ctx,
+                        config = config,
+                        weather = weather,
+                        events = events,
+                        targetWidthDp = (size.width.value * 0.30f).coerceAtLeast(72f),
+                        targetHeightDp = size.height.value,
+                        compact = true,
+                        modifier = GlanceModifier.width((size.width.value * 0.30f).coerceAtLeast(72f).dp).fillMaxHeight()
+                    )
+                    Spacer(modifier = GlanceModifier.width(6.dp))
+                    ClockPane(
+                        ctx = ctx,
+                        config = config,
+                        targetWidthDp = size.width.value * 0.68f,
+                        targetHeightDp = size.height.value,
+                        batteryInfo = batteryInfo,
+                        showDate = false,
+                        modifier = GlanceModifier.defaultWeight().fillMaxHeight()
+                    )
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun LargeDeskWidgetLayout(
+        ctx: Context,
+        size: DpSize,
+        config: WidgetInstanceConfig,
+        weather: WeatherInfo?,
+        events: List<UpcomingCalendarEvent>,
+        batteryInfo: Pair<Int, Boolean>?
+    ) {
+        when (config.layoutMode) {
+            ClockLayoutMode.SINGLE -> {
+                ClockPane(
+                    ctx = ctx,
+                    config = config,
+                    targetWidthDp = size.width.value,
+                    targetHeightDp = size.height.value,
+                    batteryInfo = batteryInfo,
+                    showDate = config.showCornerDate,
+                    modifier = GlanceModifier.fillMaxSize()
+                )
+            }
+            ClockLayoutMode.DUAL_LEFT_LARGE -> {
+                Row(
+                    modifier = GlanceModifier.fillMaxSize(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    ClockPane(
+                        ctx = ctx,
+                        config = config,
+                        targetWidthDp = size.width.value * 0.68f,
+                        targetHeightDp = size.height.value,
+                        batteryInfo = batteryInfo,
+                        showDate = config.showCornerDate,
+                        modifier = GlanceModifier.defaultWeight().fillMaxHeight()
+                    )
+                    Spacer(modifier = GlanceModifier.width(8.dp))
+                    SideToolPane(
+                        ctx = ctx,
+                        config = config,
+                        weather = weather,
+                        events = events,
+                        targetWidthDp = (size.width.value * 0.32f).coerceAtLeast(88f),
+                        targetHeightDp = size.height.value,
+                        compact = false,
+                        modifier = GlanceModifier.width((size.width.value * 0.32f).coerceAtLeast(88f).dp).fillMaxHeight()
+                    )
+                }
+            }
+            ClockLayoutMode.DUAL_RIGHT_LARGE -> {
+                Row(
+                    modifier = GlanceModifier.fillMaxSize(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    SideToolPane(
+                        ctx = ctx,
+                        config = config,
+                        weather = weather,
+                        events = events,
+                        targetWidthDp = (size.width.value * 0.32f).coerceAtLeast(88f),
+                        targetHeightDp = size.height.value,
+                        compact = false,
+                        modifier = GlanceModifier.width((size.width.value * 0.32f).coerceAtLeast(88f).dp).fillMaxHeight()
+                    )
+                    Spacer(modifier = GlanceModifier.width(8.dp))
+                    ClockPane(
+                        ctx = ctx,
+                        config = config,
+                        targetWidthDp = size.width.value * 0.68f,
+                        targetHeightDp = size.height.value,
+                        batteryInfo = batteryInfo,
+                        showDate = config.showCornerDate,
+                        modifier = GlanceModifier.defaultWeight().fillMaxHeight()
+                    )
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun ClockPane(
+        ctx: Context,
+        config: WidgetInstanceConfig,
+        targetWidthDp: Float,
+        targetHeightDp: Float,
+        batteryInfo: Pair<Int, Boolean>?,
+        showDate: Boolean,
+        modifier: ModifierAlias = GlanceModifier
+    ) {
+        val density = ctx.resources.displayMetrics.density.coerceAtLeast(2f)
+        val bmpW = (targetWidthDp * density).roundToInt().coerceIn(220, 1000)
+        val bmpH = (targetHeightDp * density).roundToInt().coerceIn(100, 600)
+        val bitmap = ClockFaceBitmapRenderer.renderClockBitmap(
+            context = ctx,
+            config = config,
+            widthPx = bmpW,
+            heightPx = bmpH
+        )
+
+        val category = ClockCategory.fromPageIndex(config.clockCategoryPage)
+        val isLightAnalog = !config.useDynamicTheme && category == ClockCategory.ANALOG && (config.analogStyleIdx % 3 == 0)
+        val bgAlpha = config.backgroundOpacity.coerceIn(0, 100) / 100f
+        val dynamicPalette = if (config.useDynamicTheme) resolveWidgetDynamicPalette(ctx) else null
+        val basePaneBg = when {
+            dynamicPalette != null -> dynamicPalette.clockSurface
+            category == ClockCategory.ANALOG -> ClockFaceRegistry.getFace(ClockCategory.ANALOG, config.analogStyleIdx).backgroundColor
+            else -> Color.Black
+        }
+        val paneBg = basePaneBg.copy(alpha = bgAlpha)
+        val dateTextColor = when {
+            dynamicPalette != null -> dynamicPalette.accent
+            isLightAnalog && bgAlpha >= 0.45f -> Color(0xFF181818)
+            else -> Color(0xFFE0E0EA)
+        }
+        val batteryTextColor = when {
+            dynamicPalette != null -> dynamicPalette.accent
+            isLightAnalog && bgAlpha >= 0.45f -> Color(0xFF1E5631)
+            else -> Color(0xFF9BE3A8)
+        }
+
+        val dateStr = SimpleDateFormat("EEEE, M月d日", Locale.getDefault()).format(Date())
+
+        Box(
+            modifier = modifier
+                .background(ColorProvider(paneBg))
+                .cornerRadius(16.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(
+                provider = ImageProvider(bitmap),
+                contentDescription = "Clock",
+                contentScale = if (isLightAnalog) ContentScale.FillBounds else ContentScale.Fit,
+                modifier = GlanceModifier.fillMaxSize()
+            )
+
+            if (batteryInfo != null) {
+                val batBmp = ClockFaceBitmapRenderer.renderBatteryBadgeBitmap(
+                    level = batteryInfo.first,
+                    isCharging = batteryInfo.second,
+                    isLightBg = isLightAnalog && bgAlpha >= 0.45f,
+                    density = density
+                )
+                Box(
+                    modifier = GlanceModifier
+                        .fillMaxSize()
+                        .padding(start = 10.dp, top = 7.dp),
+                    contentAlignment = Alignment.TopStart
+                ) {
+                    Image(
+                        provider = ImageProvider(batBmp),
+                        contentDescription = "Battery",
+                        contentScale = ContentScale.Fit,
+                        modifier = GlanceModifier.height(16.dp)
+                    )
+                }
+            }
+
+            if (showDate) {
+                Box(
+                    modifier = GlanceModifier
+                        .fillMaxSize()
+                        .padding(start = 10.dp, bottom = 6.dp),
+                    contentAlignment = Alignment.BottomStart
+                ) {
+                    Text(
+                        text = dateStr,
+                        style = TextStyle(
+                            color = ColorProvider(dateTextColor),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun SideToolPane(
+        ctx: Context,
+        config: WidgetInstanceConfig,
+        weather: WeatherInfo?,
+        events: List<UpcomingCalendarEvent>,
+        targetWidthDp: Float,
+        targetHeightDp: Float,
+        compact: Boolean,
+        modifier: GlanceModifier = GlanceModifier
+    ) {
+        val density = ctx.resources.displayMetrics.density.coerceAtLeast(2f)
+        val bmpW = (targetWidthDp * density).roundToInt().coerceIn(160, 700)
+        val bmpH = (targetHeightDp * density).roundToInt().coerceIn(90, 600)
+        val showWeatherTab = (config.sideWidgetPage % 2 == 1)
+
+        val dynamicPalette = if (config.useDynamicTheme) resolveWidgetDynamicPalette(ctx) else null
+        val bitmap = if (showWeatherTab) {
+            SideToolBitmapRenderer.renderWeatherBitmap(
+                weather = weather,
+                config = config,
+                widthPx = bmpW,
+                heightPx = bmpH,
+                compact = compact
+            )
+        } else {
+            SideToolBitmapRenderer.renderCalendarBitmap(
+                events = events,
+                widthPx = bmpW,
+                heightPx = bmpH,
+                compact = compact,
+                accentColorInt = dynamicPalette?.accentArgb ?: android.graphics.Color.parseColor("#81C7D4")
+            )
+        }
+
+        val bgAlpha = config.backgroundOpacity.coerceIn(0, 100) / 100f
+        val sideBg = (dynamicPalette?.sideSurface ?: Color.Black).copy(alpha = bgAlpha)
+        Box(
+            modifier = modifier
+                .background(ColorProvider(sideBg))
+                .cornerRadius(16.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(
+                provider = ImageProvider(bitmap),
+                contentDescription = if (showWeatherTab) "Weather" else "Calendar",
+                contentScale = ContentScale.Fit,
+                modifier = GlanceModifier.fillMaxSize()
+            )
+        }
+    }
+
+    private fun readBatteryState(context: Context): Pair<Int, Boolean>? {
+        val intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return null
+        val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+        val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
+        if (level < 0 || scale <= 0) return null
+        val pct = ((level * 100f) / scale).roundToInt().coerceIn(0, 100)
+        val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+        val isCharging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
+                status == BatteryManager.BATTERY_STATUS_FULL
+        return pct to isCharging
+    }
+}
+
+private typealias ModifierAlias = GlanceModifier

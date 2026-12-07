@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="512" height="512">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="108" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#111A2E"/>
+      <stop offset="100%" stop-color="#080C15"/>
+    </linearGradient>
+    <radialGradient id="bgGlow" cx="44" cy="52" r="46" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E3A5F" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#080C15" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="cardGrad" x1="26" y1="33" x2="59" y2="75" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#24324A"/>
+      <stop offset="100%" stop-color="#162033"/>
+    </linearGradient>
+    <linearGradient id="smallCardGrad" x1="62.5" y1="33" x2="82" y2="75" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#202D44"/>
+      <stop offset="100%" stop-color="#151E30"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded app icon base (for web/README preview) -->
+  <rect x="0" y="0" width="108" height="108" rx="24" fill="url(#bgGrad)"/>
+  <rect x="0" y="0" width="108" height="108" rx="24" fill="url(#bgGlow)"/>
+
+  <!-- Left Primary Clock Widget Card -->
+  <rect x="26" y="33" width="33" height="42" rx="7.5" fill="url(#cardGrad)" stroke="#3B5073" stroke-width="1"/>
+  <!-- Clock Ring -->
+  <circle cx="42.5" cy="54" r="10.8" fill="none" stroke="#F8FAFC" stroke-width="2.3"/>
+  <!-- Hour Hand (10 o'clock) -->
+  <line x1="42.5" y1="54" x2="37.8" y2="50.5" stroke="#F8FAFC" stroke-width="2.5" stroke-linecap="round"/>
+  <!-- Minute Hand (2 o'clock, Material 3 Sky Cyan accent) -->
+  <line x1="42.5" y1="54" x2="48.1" y2="48.5" stroke="#38BDF8" stroke-width="2.1" stroke-linecap="round"/>
+  <!-- Center Pivot -->
+  <circle cx="42.5" cy="54" r="1.9" fill="#F8FAFC"/>
+
+  <!-- Right Top Weather Widget Card -->
+  <rect x="62.5" y="33" width="19.5" height="19.25" rx="6" fill="url(#smallCardGrad)" stroke="#354869" stroke-width="1"/>
+  <!-- Sun -->
+  <circle cx="70.5" cy="40.8" r="3.9" fill="#FBBF24"/>
+  <!-- Cloud -->
+  <path d="M70.8 47.4 H77.6 A2.4 2.4 0 0 0 77.6 42.6 A3.2 3.2 0 0 0 71.5 41.8 A2.5 2.5 0 0 0 70.8 47.4 Z" fill="#F1F5F9"/>
+
+  <!-- Right Bottom Calendar Widget Card -->
+  <rect x="62.5" y="55.75" width="19.5" height="19.25" rx="6" fill="url(#smallCardGrad)" stroke="#354869" stroke-width="1"/>
+  <!-- Calendar Header Bar -->
+  <rect x="66.5" y="60.0" width="11.5" height="3.0" rx="1.5" fill="#38BDF8"/>
+  <!-- Calendar Date Dots (3x2) -->
+  <circle cx="68.3" cy="66.5" r="1.2" fill="#CBD5E1"/>
+  <circle cx="72.25" cy="66.5" r="1.2" fill="#CBD5E1"/>
+  <circle cx="76.2" cy="66.5" r="1.2" fill="#FBBF24"/>
+  <circle cx="68.3" cy="70.6" r="1.2" fill="#CBD5E1"/>
+  <circle cx="72.25" cy="70.6" r="1.2" fill="#CBD5E1"/>
+  <circle cx="76.2" cy="70.6" r="1.2" fill="#CBD5E1"/>
+</svg>

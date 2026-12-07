@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Left Primary Clock Widget Card (x:26..59, y:33..75, r:7.5) -->
+    <path
+        android:pathData="M33.5,33 H51.5 A7.5,7.5 0 0,1 59,40.5 V67.5 A7.5,7.5 0 0,1 51.5,75 H33.5 A7.5,7.5 0 0,1 26,67.5 V40.5 A7.5,7.5 0 0,1 33.5,33 Z"
+        android:strokeWidth="1"
+        android:strokeColor="#FF3B5073">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="59"
+                android:endY="75"
+                android:startX="26"
+                android:startY="33"
+                android:type="linear">
+                <item
+                    android:color="#FF24324A"
+                    android:offset="0.0" />
+                <item
+                    android:color="#FF162033"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Clock Dial Ring (cx=42.5, cy=54, r=10.8) -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M42.5,43.2 A10.8,10.8 0 1,0 42.5,64.8 A10.8,10.8 0 1,0 42.5,43.2 Z"
+        android:strokeWidth="2.3"
+        android:strokeColor="#FFF8FAFC" />
+
+    <!-- Hour Hand (10 o'clock) -->
+    <path
+        android:pathData="M42.5,54 L37.8,50.5"
+        android:strokeWidth="2.5"
+        android:strokeColor="#FFF8FAFC"
+        android:strokeLineCap="round" />
+
+    <!-- Minute Hand (2 o'clock, Sky Cyan accent) -->
+    <path
+        android:pathData="M42.5,54 L48.1,48.5"
+        android:strokeWidth="2.1"
+        android:strokeColor="#FF38BDF8"
+        android:strokeLineCap="round" />
+
+    <!-- Center Pivot -->
+    <path
+        android:fillColor="#FFF8FAFC"
+        android:pathData="M42.5,52.1 A1.9,1.9 0 1,0 42.5,55.9 A1.9,1.9 0 1,0 42.5,52.1 Z" />
+
+    <!-- Right Top Weather Widget Card (x:62.5..82, y:33..52.25, r:6) -->
+    <path
+        android:pathData="M68.5,33 H76 A6,6 0 0,1 82,39 V46.25 A6,6 0 0,1 76,52.25 H68.5 A6,6 0 0,1 62.5,46.25 V39 A6,6 0 0,1 68.5,33 Z"
+        android:strokeWidth="1"
+        android:strokeColor="#FF354869">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="82"
+                android:endY="52.25"
+                android:startX="62.5"
+                android:startY="33"
+                android:type="linear">
+                <item
+                    android:color="#FF202D44"
+                    android:offset="0.0" />
+                <item
+                    android:color="#FF151E30"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Sun -->
+    <path
+        android:fillColor="#FFFBBF24"
+        android:pathData="M70.5,36.9 A3.9,3.9 0 1,0 70.5,44.7 A3.9,3.9 0 1,0 70.5,36.9 Z" />
+
+    <!-- Cloud -->
+    <path
+        android:fillColor="#FFF1F5F9"
+        android:pathData="M70.8,47.4 H77.6 A2.4,2.4 0 0,0 77.6,42.6 A3.2,3.2 0 0,0 71.5,41.8 A2.5,2.5 0 0,0 70.8,47.4 Z" />
+
+    <!-- Right Bottom Calendar Widget Card (x:62.5..82, y:55.75..75, r:6) -->
+    <path
+        android:pathData="M68.5,55.75 H76 A6,6 0 0,1 82,61.75 V69 A6,6 0 0,1 76,75 H68.5 A6,6 0 0,1 62.5,69 V61.75 A6,6 0 0,1 68.5,55.75 Z"
+        android:strokeWidth="1"
+        android:strokeColor="#FF354869">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="82"
+                android:endY="75"
+                android:startX="62.5"
+                android:startY="55.75"
+                android:type="linear">
+                <item
+                    android:color="#FF202D44"
+                    android:offset="0.0" />
+                <item
+                    android:color="#FF151E30"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Calendar Header Bar -->
+    <path
+        android:fillColor="#FF38BDF8"
+        android:pathData="M68.0,60.0 H76.5 A1.5,1.5 0 0,1 78.0,61.5 A1.5,1.5 0 0,1 76.5,63.0 H68.0 A1.5,1.5 0 0,1 66.5,61.5 A1.5,1.5 0 0,1 68.0,60.0 Z" />
+
+    <!-- Calendar Date Dots (3x2) -->
+    <path
+        android:fillColor="#FFCBD5E1"
+        android:pathData="M68.3,65.3 A1.2,1.2 0 1,0 68.3,67.7 A1.2,1.2 0 1,0 68.3,65.3 Z" />
+    <path
+        android:fillColor="#FFCBD5E1"
+        android:pathData="M72.25,65.3 A1.2,1.2 0 1,0 72.25,67.7 A1.2,1.2 0 1,0 72.25,65.3 Z" />
+    <path
+        android:fillColor="#FFFBBF24"
+        android:pathData="M76.2,65.3 A1.2,1.2 0 1,0 76.2,67.7 A1.2,1.2 0 1,0 76.2,65.3 Z" />
+    <path
+        android:fillColor="#FFCBD5E1"
+        android:pathData="M68.3,69.4 A1.2,1.2 0 1,0 68.3,71.8 A1.2,1.2 0 1,0 68.3,69.4 Z" />
+    <path
+        android:fillColor="#FFCBD5E1"
+        android:pathData="M72.25,69.4 A1.2,1.2 0 1,0 72.25,71.8 A1.2,1.2 0 1,0 72.25,69.4 Z" />
+    <path
+        android:fillColor="#FFCBD5E1"
+        android:pathData="M76.2,69.4 A1.2,1.2 0 1,0 76.2,71.8 A1.2,1.2 0 1,0 76.2,69.4 Z" />
+</vector>
