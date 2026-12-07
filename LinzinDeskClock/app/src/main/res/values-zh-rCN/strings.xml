@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Linzin 桌面时钟</string>
+    <string name="app_name">桌面时钟</string>
 
     <string name="initial_prompt_fold">请将手机半折\n以在外屏幕启用桌面时钟</string>
 
@@ -30,19 +30,11 @@
     <string name="layout_tip_dual_left">双区块 (左大右小)</string>
     <string name="layout_tip_dual_right">双区块 (右大左小)</string>
 
-    <!-- 非折叠设备彩蛋与提示 -->
-    <string name="btn_not_foldable">不是大折叠机？</string>
-    <string name="toast_liar_foldable">别骗人了，你明明就是大折</string>
+    <!-- 启动引导清单 -->
+    <string name="greeting_title">使用指南与提醒</string>
+    <string name="greeting_widget_title">桌面小组件 (Widgets)</string>
+    <string name="greeting_widget_desc">在手机桌面长按即可添加桌面时钟小组件。每个小组件均可独立设置表盘、版面与电量显示；未锁定时点击小组件即可使用相同手势重新编辑。</string>
     <string name="pref_hinge_unsupported">此设备不具备转轴传感器，非折叠机</string>
-    <string name="non_fold_dialog_title">哎呀...真可惜呢...</string>
-    <string name="non_fold_dialog_desc">此 APP 是针对大折叠机所设计的，一般手机不具备读取转轴角度数值功能，是没办法触发进入桌面时钟模式的。\n但...如果你愿意帮我冲一下人气，追踪我的社群平台，那我或许可以考虑给你个例外...🤔</string>
-    <string name="non_fold_btn_reject">满脑子都只想到自己呢</string>
-    <string name="non_fold_btn_accept">求求你，我什么都愿意做的</string>
-    <string name="toast_reject_1">真不敢相信...</string>
-    <string name="toast_reject_2">你是来找我吵架的吗？</string>
-    <string name="toast_reject_3">（跪着哭泣）</string>
-    <string name="toast_accept_thanks">感谢您让我占用宝贵的时间！</string>
-    <string name="toast_accept_permanent">好啦，以后不提醒你了，尽情使用吧！</string>
 
     <!-- 设置对话框：版面布局设置 -->
     <string name="settings_title">时钟设置</string>
@@ -111,11 +103,15 @@
     <string name="timeout_30m">30 分钟</string>
     <string name="timeout_1h">1 小时</string>
     <string name="timeout_3h">3 小时</string>
-    <string name="timeout_never">无限制 (永不关闭)</string>
+    <string name="timeout_never">无限制</string>
+    <string name="timeout_infinite_short">无限制</string>
+    <string name="timeout_format_minutes">%1$d 分钟</string>
+    <string name="timeout_format_hours">%1$d 小时</string>
+    <string name="timeout_format_hours_minutes">%1$d 小时 %2$d 分钟</string>
 
     <!-- 设置对话框：说明指南链接 -->
-    <string name="pref_tutorial_title">手势操作指南</string>
-    <string name="pref_tutorial_desc">查看所有手势操作指令与快速切换技巧</string>
+    <string name="pref_tutorial_title">使用指南与手势说明</string>
+    <string name="pref_tutorial_desc">查看手势操作、桌面小组件说明与设备兼容性提醒</string>
 
     <!-- 智慧建议：切换双区块对话框 -->
     <string name="layout_switch_dialog_title">建议开启双区块版面</string>
@@ -124,18 +120,17 @@
     <string name="layout_switch_opt_left">是（左大右小）</string>
     <string name="layout_switch_opt_right">是（右大左小）</string>
 
-    <!-- 更新检查相关 -->
-    <string name="toast_update_available">发现新版本（%1$s）！请至设置页面底部下载更新</string>
-    <string name="toast_update_failed">检查更新失败，请确认网络连接</string>
-    <string name="toast_update_latest">当前已是最新版本（%1$s）</string>
-
+    <!-- 作者与版本信息 -->
     <string name="settings_version_title">版本信息</string>
     <string name="settings_version_current">当前版本：v%1$s (Build %2$s)</string>
-    <string name="settings_btn_check_update">检查更新</string>
-    <string name="settings_btn_checking_update">检查中...</string>
-    <string name="settings_update_available_title">发现新版本：%1$s</string>
-    <string name="settings_update_available_desc">新版本已在 GitHub 上发布，建议立即前往下载更新。</string>
-    <string name="settings_btn_go_to_github_releases">前往 GitHub Releases 下载</string>
+    <string name="settings_author_title">作者信息</string>
+    <string name="settings_author_placeholder">尚未设置</string>
+
+    <!-- Widget 编辑器 -->
+    <string name="widget_editor_title">小组件编辑器</string>
+    <string name="widget_editor_save">应用到桌面</string>
+    <string name="widget_editor_lock_on">已锁定（桌面点击停用）</string>
+    <string name="widget_editor_lock_off">未锁定（点击小组件可编辑）</string>
 
     <string name="legacy_android_dialog_title">旧版 Android 系统兼容性提示</string>
     <string name="legacy_android_dialog_desc">检测到您的设备系统为 Android 12 或更早版本，部分依赖新系统 API 的功能将受限或无法运行：\n\n• 折叠屏感应：Android 10 以下不支持铰链角度与自动外屏切换，将以普通屏幕模式运行。\n• 防烧屏交错保护：像素级着色器（Shader）仅支持 Android 13 以上系统。\n• 挖孔黑边切换：刘海与挖孔边界控制仅支持 Android 9.0 以上系统。\n• 当地天气定位：旧版系统仅能读取系统缓存位置，若无法更新请先打开地图 App 定位一次。</string>

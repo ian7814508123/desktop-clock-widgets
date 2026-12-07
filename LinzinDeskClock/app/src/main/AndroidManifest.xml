@@ -38,6 +38,9 @@
         <activity
             android:name=".ui.WidgetConfigActivity"
             android:exported="true"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
             android:theme="@style/Theme.LinzinDeskClock">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
@@ -47,13 +50,49 @@
         <receiver
             android:name=".widget.DeskClockGlanceWidgetReceiver"
             android:exported="true"
-            android:label="@string/app_name">
+            android:label="桌面時鐘 (4×2)">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/desk_clock_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.DeskClockWidget4x1Receiver"
+            android:exported="true"
+            android:label="桌面時鐘 (4×1)">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/desk_clock_widget_info_4x1" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.DeskClockWidget2x2Receiver"
+            android:exported="true"
+            android:label="桌面時鐘 (2×2)">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/desk_clock_widget_info_2x2" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.DeskClockWidget2x1Receiver"
+            android:exported="true"
+            android:label="桌面時鐘 (2×1)">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/desk_clock_widget_info_2x1" />
         </receiver>
 
         <service

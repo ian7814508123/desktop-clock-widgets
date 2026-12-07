@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Linzin 桌面時鐘</string>
+    <string name="app_name">桌面時鐘</string>
 
     <string name="initial_prompt_fold">請將手機半摺\n以在外螢幕啟用桌面時鐘</string>
 
@@ -15,7 +15,7 @@
     <string name="tutorial_single_tap_title">單指單觸</string>
     <string name="tutorial_single_tap_desc">喚出設定與介面鎖定按鈕</string>
     <string name="tutorial_double_tap_title">單指雙擊</string>
-    <string name="tutorial_double_tap_desc">切換秒數顯示 / 隱藏</string>
+    <string name="tutorial_double_tap_desc">切換時鐘秒數</string>
     <string name="tutorial_two_finger_tap_title">雙指單擊</string>
     <string name="tutorial_two_finger_tap_desc">切換時鐘造型樣式</string>
     <string name="tutorial_swipe_title">上下滑動</string>
@@ -30,19 +30,11 @@
     <string name="layout_tip_dual_left">雙區塊 (左大右小)</string>
     <string name="layout_tip_dual_right">雙區塊 (右大左小)</string>
 
-    <!-- 非摺疊裝置彩蛋與提示 -->
-    <string name="btn_not_foldable">不是大摺疊機？</string>
-    <string name="toast_liar_foldable">別騙人了，你明明就是大摺</string>
+    <!-- 啟動引導清單 -->
+    <string name="greeting_title">使用指南與提醒</string>
+    <string name="greeting_widget_title">桌面小工具 (Widgets)</string>
+    <string name="greeting_widget_desc">在手機桌面長按即可新增桌面時鐘小工具。每個小工具皆可獨立設定錶盤、版面與電池顯示；未鎖定時點擊小工具即可使用相同手勢重新編輯。</string>
     <string name="pref_hinge_unsupported">此裝置不具備轉軸感應器，非摺疊機</string>
-    <string name="non_fold_dialog_title">哎呀...真可惜呢...</string>
-    <string name="non_fold_dialog_desc">此 APP 是針對大摺疊機所設計的，一般手機不具備讀取轉軸角度數值功能，是沒辦法觸發進入桌面時鐘模式的。\n但...如果你願意幫我衝一下人氣，追蹤我的社群平台，那我或許可以考慮給你個例外...🤔</string>
-    <string name="non_fold_btn_reject">滿腦子都只想到自己呢</string>
-    <string name="non_fold_btn_accept">求求你，我什麼都願意做的</string>
-    <string name="toast_reject_1">真不敢相信...</string>
-    <string name="toast_reject_2">你是來找我吵架的嗎？</string>
-    <string name="toast_reject_3">（跪著哭泣）</string>
-    <string name="toast_accept_thanks">感謝您讓我佔用寶貴的時間！</string>
-    <string name="toast_accept_permanent">好啦，以後不提醒你了，盡情使用吧！</string>
 
     <!-- 設定對話框：版面佈局設定 -->
     <string name="settings_title">時鐘設定</string>
@@ -108,11 +100,15 @@
     <string name="timeout_30m">30 分鐘</string>
     <string name="timeout_1h">1 小時</string>
     <string name="timeout_3h">3 小時</string>
-    <string name="timeout_never">無限制 (永不關閉)</string>
+    <string name="timeout_never">無限制</string>
+    <string name="timeout_infinite_short">無限制</string>
+    <string name="timeout_format_minutes">%1$d 分鐘</string>
+    <string name="timeout_format_hours">%1$d 小時</string>
+    <string name="timeout_format_hours_minutes">%1$d 小時 %2$d 分鐘</string>
 
     <!-- 設定對話框：說明指南連結 -->
-    <string name="pref_tutorial_title">手勢操作指南</string>
-    <string name="pref_tutorial_desc">查看所有手勢操作指令與快速切換技巧</string>
+    <string name="pref_tutorial_title">使用指南與手勢說明</string>
+    <string name="pref_tutorial_desc">查看手勢操作、桌面小工具說明與裝置相容性提醒</string>
 
     <!-- 智慧建議：切換雙區塊對話框 -->
     <string name="layout_switch_dialog_title">建議開啟雙區塊版面</string>
@@ -121,18 +117,17 @@
     <string name="layout_switch_opt_left">是（左大右小）</string>
     <string name="layout_switch_opt_right">是（右大左小）</string>
 
-    <!-- 更新檢查相關 -->
-    <string name="toast_update_available">發現新版本（%1$s）！請至設定畫面底部下載更新</string>
-    <string name="toast_update_failed">檢查更新失敗，請確認網路連線</string>
-    <string name="toast_update_latest">目前已是最新版本（%1$s）</string>
-
+    <!-- 作者與版本資訊 -->
     <string name="settings_version_title">版本資訊</string>
     <string name="settings_version_current">目前版本：v%1$s (Build %2$s)</string>
-    <string name="settings_btn_check_update">檢查更新</string>
-    <string name="settings_btn_checking_update">檢查中...</string>
-    <string name="settings_update_available_title">發現新版本：%1$s</string>
-    <string name="settings_update_available_desc">新版本已在 GitHub 上發布，建議立即前往下載更新。</string>
-    <string name="settings_btn_go_to_github_releases">前往 GitHub Releases 下載</string>
+    <string name="settings_author_title">作者資訊</string>
+    <string name="settings_author_placeholder">尚未設定</string>
+
+    <!-- Widget 編輯器 -->
+    <string name="widget_editor_title">小工具編輯器</string>
+    <string name="widget_editor_save">套用至桌面</string>
+    <string name="widget_editor_lock_on">已鎖定（桌面點擊停用）</string>
+    <string name="widget_editor_lock_off">未鎖定（點擊小工具可編輯）</string>
 
     <!-- Android 12 以下老機型提示視窗 -->
     <string name="legacy_android_dialog_title">舊版 Android 系統相容性提示</string>

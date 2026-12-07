@@ -146,6 +146,10 @@ import androidx.core.os.LocaleListCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.linzin.linzindeskclock.clock.ClockFaceRegistry
+import com.linzin.linzindeskclock.config.AuthorConfig
+import com.linzin.linzindeskclock.ui.GreetingChecklistDialog
+import com.linzin.linzindeskclock.ui.TimeoutSliderSection
 import java.net.HttpURLConnection
 import java.net.URL
 import java.text.SimpleDateFormat
@@ -837,68 +841,6 @@ fun formatTemp(celsius: Float, isFahrenheit: Boolean): String {
     return "$temp°"
 }
 
-data class AppUpdateInfo(
-    val hasUpdate: Boolean,
-    val latestVersion: String,
-    val releaseUrl: String = "https://github.com/linzin86/LinzinDeskClock/releases"
-)
-
-/**
- * 比較兩組版本號字串 (如 1.0.1 vs 1.0.0)
- */
-fun isVersionNewer(latest: String, current: String): Boolean {
-    val lParts = latest.split(".").mapNotNull { it.toIntOrNull() }
-    val cParts = current.split(".").mapNotNull { it.toIntOrNull() }
-    val maxLen = maxOf(lParts.size, cParts.size)
-    for (i in 0 until maxLen) {
-        val l = lParts.getOrElse(i) { 0 }
-        val c = cParts.getOrElse(i) { 0 }
-        if (l > c) return true
-        if (l < c) return false
-    }
-    return false
-}
-
-/**
- * 查詢 GitHub 最新 Release 版本資訊
- */
-suspend fun checkForAppUpdate(currentVersionName: String): AppUpdateInfo? = withContext(Dispatchers.IO) {
-    try {
-        val url = URL("https://api.github.com/repos/linzin86/LinzinDeskClock/releases/latest")
-        val conn = (url.openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            connectTimeout = 6000
-            readTimeout = 6000
-            // GitHub API 規定必須提供 User-Agent，否則會回傳 403 拒絕請求
-            setRequestProperty("User-Agent", "LinzinDeskClock-Android")
-            setRequestProperty("Accept", "application/vnd.github.v3+json")
-        }
-
-        if (conn.responseCode == 200) {
-            val responseText = conn.inputStream.bufferedReader().use { it.readText() }
-            val root = JSONObject(responseText)
-            val tagName = root.optString("tag_name", "")
-            val htmlUrl = root.optString("html_url", "https://github.com/linzin86/LinzinDeskClock/releases")
-
-            val cleanLatest = tagName.trim().removePrefix("v").removePrefix("V")
-            val cleanCurrent = currentVersionName.trim().removePrefix("v").removePrefix("V")
-
-            val isNewer = isVersionNewer(cleanLatest, cleanCurrent)
-
-            AppUpdateInfo(
-                hasUpdate = isNewer,
-                latestVersion = tagName,
-                releaseUrl = if (htmlUrl.isNotBlank()) htmlUrl else "https://github.com/linzin86/LinzinDeskClock/releases"
-            )
-        } else {
-            null
-        }
-    } catch (e: Exception) {
-        Log.e("DeskClockUpdate", "Check update failed", e)
-        null
-    }
-}
-
 // ==========================================
 // 3. 防烙印 Shader 修飾符
 // ==========================================
@@ -1493,29 +1435,6 @@ fun MaterialWeatherIcon(
             else -> {
                 drawCloud(cx = w / 2f, cy = h * 0.48f, scaleW = 1.25f, scaleH = 1.25f)
             }
-        }
-    }
-}
-
-@Composable
-fun SocialMediaButton(
-    iconRes: Int,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        onClick = onClick,
-        shape = CircleShape,
-        color = Color(0xFF1E1E24),
-        modifier = modifier.size(44.dp)
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Image(
-                painter = painterResource(id = iconRes),
-                contentDescription = null,
-                colorFilter = ColorFilter.tint(Color.White),
-                modifier = Modifier.size(20.dp)
-            )
         }
     }
 }
@@ -2191,166 +2110,6 @@ fun ClamshellNoticeDialog(
 }
 
 @Composable
-fun NonFoldableDialog(
-    onDismiss: () -> Unit,
-    onAccept: () -> Unit
-) {
-    val context = LocalContext.current
-    val uriHandler = LocalUriHandler.current
-
-    val youtubeUrl = "https://www.youtube.com/@Linzin"
-    val bilibiliUrl = "https://space.bilibili.com/360811714"
-
-    val rejectToasts = listOf(
-        stringResource(R.string.toast_reject_1),
-        stringResource(R.string.toast_reject_2),
-        stringResource(R.string.toast_reject_3)
-    )
-
-    val acceptThanksText = stringResource(R.string.toast_accept_thanks)
-    val acceptPermanentText = stringResource(R.string.toast_accept_permanent)
-
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth(0.88f)
-                .wrapContentHeight(),
-            shape = RoundedCornerShape(24.dp),
-            color = Color(0xFF1E1E22)
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(24.dp)
-                    .verticalScroll(rememberScrollState()),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                // 1. 大字標題
-                Text(
-                    text = stringResource(R.string.non_fold_dialog_title),
-                    color = Color.White,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center
-                )
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                // 2. 小字內容
-                Text(
-                    text = stringResource(R.string.non_fold_dialog_desc),
-                    color = Color(0xFFC4C4CC),
-                    fontSize = 13.5.sp,
-                    lineHeight = 20.sp,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Spacer(modifier = Modifier.height(18.dp))
-
-                // 3. 社群圓形按鈕
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(20.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Surface(
-                        onClick = { uriHandler.openUri(youtubeUrl) },
-                        shape = CircleShape,
-                        color = Color(0xFF2C2C34),
-                        modifier = Modifier.size(50.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Image(
-                                painter = painterResource(id = R.drawable.ic_youtube),
-                                contentDescription = "YouTube",
-                                colorFilter = ColorFilter.tint(Color.White),
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-                    }
-
-                    Surface(
-                        onClick = { uriHandler.openUri(bilibiliUrl) },
-                        shape = CircleShape,
-                        color = Color(0xFF2C2C34),
-                        modifier = Modifier.size(50.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Image(
-                                painter = painterResource(id = R.drawable.ic_bilibili),
-                                contentDescription = "Bilibili",
-                                colorFilter = ColorFilter.tint(Color.White),
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(22.dp))
-
-                // 4. 拒絕按鈕
-                Surface(
-                    onClick = {
-                        val randomToast = rejectToasts[Random.nextInt(rejectToasts.size)]
-                        Toast.makeText(context, randomToast, Toast.LENGTH_SHORT).show()
-                        context.findActivity()?.finishAffinity()
-                    },
-                    shape = RoundedCornerShape(12.dp),
-                    color = Color(0xFF2C2C34),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(44.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            text = stringResource(R.string.non_fold_btn_reject),
-                            color = Color(0xFFE57373),
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                // 5. 同意放行按鈕（計數與 Toast 切換核心邏輯）
-                Surface(
-                    onClick = {
-                        val prefs = context.getSharedPreferences("desk_clock_prefs", Context.MODE_PRIVATE)
-                        val currentCount = prefs.getInt("pref_non_fold_bypass_count", 0) + 1
-                        prefs.edit().putInt("pref_non_fold_bypass_count", currentCount).apply()
-
-                        // 第 3 次按下時，跳出解鎖終身放行的專屬 Toast
-                        val toastMsg = if (currentCount >= 3) acceptPermanentText else acceptThanksText
-                        Toast.makeText(context, toastMsg, Toast.LENGTH_SHORT).show()
-
-                        onDismiss()
-                        onAccept()
-                    },
-                    shape = RoundedCornerShape(12.dp),
-                    color = Color(0xFF81C7D4),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(44.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            text = stringResource(R.string.non_fold_btn_accept),
-                            color = Color(0xFF041E49),
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
 fun ClockSettingsDialog(
     is24Hour: Boolean,
     on24HourChange: (Boolean) -> Unit,
@@ -2382,9 +2141,6 @@ fun ClockSettingsDialog(
     extendCutout: Boolean,
     onExtendCutoutChange: (Boolean) -> Unit,
     onOpenTutorial: () -> Unit,
-    updateInfo: AppUpdateInfo?,
-    isCheckingUpdate: Boolean,
-    onCheckUpdateClick: () -> Unit,
     onDismiss: () -> Unit
 ) {
     var showSuggestDualDialog by remember { mutableStateOf(false) }
@@ -2932,57 +2688,15 @@ fun ClockSettingsDialog(
 
                     Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF33333A)))
 
-                    // 8. 螢幕關閉逾時
-                    Text(
-                        text = stringResource(R.string.pref_timeout_title),
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.White,
-                        modifier = Modifier.padding(top = 14.dp, bottom = 4.dp)
+                    // 8. 螢幕關閉逾時（1 分鐘 ~ 3 小時連續滑軌 + 最右側顯目離群 ∞ 檔位）
+                    TimeoutSliderSection(
+                        timeoutMillis = timeoutMillis,
+                        onTimeoutChange = onTimeoutChange
                     )
-
-                    Text(
-                        text = stringResource(R.string.pref_timeout_desc),
-                        fontSize = 12.sp,
-                        color = Color(0xFF9E9EA8),
-                        lineHeight = 16.sp,
-                        modifier = Modifier.padding(bottom = 8.dp)
-                    )
-
-                    val timeoutOptions = listOf(
-                        60_000L to stringResource(R.string.timeout_1m),
-                        180_000L to stringResource(R.string.timeout_3m),
-                        600_000L to stringResource(R.string.timeout_10m),
-                        1_800_000L to stringResource(R.string.timeout_30m),
-                        3_600_000L to stringResource(R.string.timeout_1h),
-                        10_800_000L to stringResource(R.string.timeout_3h),
-                        -1L to stringResource(R.string.timeout_never)
-                    )
-
-                    timeoutOptions.forEach { (millis, label) ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onTimeoutChange(millis) }
-                                .padding(vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(
-                                selected = (timeoutMillis == millis),
-                                onClick = { onTimeoutChange(millis) }
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = label,
-                                fontSize = 16.sp,
-                                color = if (timeoutMillis == millis) Color.White else Color.Gray
-                            )
-                        }
-                    }
 
                     Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF33333A)))
 
-                    // 9. 查看手勢操作指南
+                    // 9. 查看使用指南與手勢說明（統一 Greeting 清單）
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -3015,7 +2729,7 @@ fun ClockSettingsDialog(
                     }
                     Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF33333A)))
 
-                    // 10. 軟體版本與更新專區
+                    // 10. 軟體版本與作者 Config 預留區
                     val uriHandler = LocalUriHandler.current
                     val pInfo = remember(context) {
                         try {
@@ -3038,116 +2752,73 @@ fun ClockSettingsDialog(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 14.dp)
+                            .padding(vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column {
-                                Text(
-                                    text = stringResource(R.string.settings_version_title),
-                                    fontSize = 18.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = Color.White
-                                )
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = stringResource(R.string.settings_version_current, versionName, versionCode.toString()),
-                                    fontSize = 13.sp,
-                                    color = Color.Gray
-                                )
-                            }
-
-                            // 手動檢查按鈕
-                            Surface(
-                                onClick = {
-                                    if (!isCheckingUpdate) {
-                                        onCheckUpdateClick()
-                                    }
-                                },
-                                shape = RoundedCornerShape(10.dp),
-                                color = Color(0xFF2C2C34),
-                                modifier = Modifier.height(36.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier.padding(horizontal = 14.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = if (isCheckingUpdate) {
-                                            stringResource(R.string.settings_btn_checking_update)
-                                        } else {
-                                            stringResource(R.string.settings_btn_check_update)
-                                        },
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = if (isCheckingUpdate) Color.Gray else Color(0xFF81C7D4)
-                                    )
-                                }
-                            }
+                        Column {
+                            Text(
+                                text = stringResource(R.string.settings_version_title),
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color.White
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = stringResource(R.string.settings_version_current, versionName, versionCode.toString()),
+                                fontSize = 13.sp,
+                                color = Color.Gray
+                            )
                         }
 
-                        // 如果有檢查到新版本，展開亮色提醒橫幅與直連下載按鈕
-                        if (updateInfo?.hasUpdate == true) {
-                            Spacer(modifier = Modifier.height(12.dp))
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(12.dp),
-                                color = Color(0xFF1E3A45),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF81C7D4))
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(14.dp)
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = "🚀",
-                                            fontSize = 16.sp
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(
-                                            text = stringResource(R.string.settings_update_available_title, updateInfo.latestVersion),
-                                            color = Color.White,
-                                            fontSize = 15.sp,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
-
-                                    Spacer(modifier = Modifier.height(6.dp))
-
+                        // 作者資訊 Config 預留區（於 AuthorConfig.kt 填入後自動呈現）
+                        Column {
+                            Text(
+                                text = stringResource(R.string.settings_author_title),
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color.White
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            if (AuthorConfig.hasAuthorInfo) {
+                                if (AuthorConfig.AUTHOR_NAME.isNotBlank()) {
                                     Text(
-                                        text = stringResource(R.string.settings_update_available_desc),
-                                        color = Color(0xFFC4C4CC),
-                                        fontSize = 12.5.sp,
-                                        lineHeight = 17.sp
+                                        text = AuthorConfig.AUTHOR_NAME,
+                                        fontSize = 13.sp,
+                                        color = Color(0xFFC4C4CC)
                                     )
-
-                                    Spacer(modifier = Modifier.height(10.dp))
-
-                                    Surface(
-                                        onClick = {
-                                            uriHandler.openUri(updateInfo.releaseUrl)
-                                        },
-                                        shape = RoundedCornerShape(8.dp),
-                                        color = Color(0xFF81C7D4),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(38.dp)
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Text(
-                                                text = stringResource(R.string.settings_btn_go_to_github_releases),
-                                                color = Color(0xFF041E49),
-                                                fontSize = 13.5.sp,
-                                                fontWeight = FontWeight.Bold
-                                            )
+                                }
+                                if (AuthorConfig.AUTHOR_SUBTITLE.isNotBlank()) {
+                                    Text(
+                                        text = AuthorConfig.AUTHOR_SUBTITLE,
+                                        fontSize = 12.sp,
+                                        color = Color.Gray
+                                    )
+                                }
+                                if (AuthorConfig.LINKS.isNotEmpty()) {
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        AuthorConfig.LINKS.forEach { link ->
+                                            Surface(
+                                                onClick = { uriHandler.openUri(link.url) },
+                                                shape = RoundedCornerShape(8.dp),
+                                                color = Color(0xFF2C2C34)
+                                            ) {
+                                                Text(
+                                                    text = link.label,
+                                                    color = Color(0xFF81C7D4),
+                                                    fontSize = 12.sp,
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                                )
+                                            }
                                         }
                                     }
                                 }
+                            } else {
+                                Text(
+                                    text = stringResource(R.string.settings_author_placeholder),
+                                    fontSize = 13.sp,
+                                    color = Color(0xFF70707A)
+                                )
                             }
                         }
                     }
@@ -3208,304 +2879,6 @@ fun ClockSettingsDialog(
 }
 
 // ==========================================
-// 6. 初始歡迎畫面 (直立、展開與小摺引導)
-// ==========================================
-
-@Composable
-fun InitialScreen(
-    hasHingeSensor: Boolean = true,
-    isClamshell: Boolean = false,
-    shouldPromptClamshell: Boolean = false,
-    onEnterClockDirectly: () -> Unit = {},
-    modifier: Modifier = Modifier
-) {
-    val context = LocalContext.current
-
-    val prefs = remember { context.getSharedPreferences("desk_clock_prefs", Context.MODE_PRIVATE) }
-
-    val versionName = remember(context) {
-        try {
-            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.0"
-        } catch (e: Exception) {
-            "1.0"
-        }
-    }
-
-    val uriHandler = LocalUriHandler.current
-    var showNonFoldableDialog by remember { mutableStateOf(false) }
-
-    var showClamshellNoticeDialog by remember {
-        val hasDismissedBefore = prefs.getBoolean("pref_dismiss_clamshell_notice", false)
-        mutableStateOf(shouldPromptClamshell && !hasDismissedBefore)
-    }
-
-    val toastLiarFoldableText = stringResource(R.string.toast_liar_foldable)
-
-    val onNotFoldableClick: () -> Unit = {
-        if (hasHingeSensor && !isClamshell) {
-            Toast.makeText(context, toastLiarFoldableText, Toast.LENGTH_SHORT).show()
-        } else {
-            showNonFoldableDialog = true
-        }
-    }
-
-    val appIconBitmap = remember(context) {
-        val drawable = context.packageManager.getApplicationIcon(context.packageName)
-        val maxSide = 192
-        val rawW = drawable.intrinsicWidth.coerceAtLeast(1)
-        val rawH = drawable.intrinsicHeight.coerceAtLeast(1)
-        val scale = minOf(1f, maxSide.toFloat() / maxOf(rawW, rawH))
-        val targetW = (rawW * scale).roundToInt().coerceAtLeast(1)
-        val targetH = (rawH * scale).roundToInt().coerceAtLeast(1)
-
-        val bitmap = android.graphics.Bitmap.createBitmap(
-            targetW,
-            targetH,
-            android.graphics.Bitmap.Config.ARGB_8888
-        )
-        val canvas = android.graphics.Canvas(bitmap)
-        drawable.setBounds(0, 0, canvas.width, canvas.height)
-        drawable.draw(canvas)
-        bitmap.asImageBitmap()
-    }
-
-    val youtubeUrl = "https://www.youtube.com/@Linzin"
-    val facebookUrl = "https://www.facebook.com/linzin86/"
-    val instagramUrl = "https://www.instagram.com/linzin.yt"
-    val githubUrl = "https://github.com/linzin86/LinzinDeskClock/"
-
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        containerColor = Color.Black
-    ) { innerPadding ->
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .padding(horizontal = 32.dp, vertical = 20.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            val isLandscape = maxWidth > maxHeight
-
-            if (isLandscape) {
-                // 橫向佈局：左右欄位固定比例分配，避免長文字把右側擠扁
-                Row(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(24.dp)
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .weight(1.15f)
-                            .verticalScroll(rememberScrollState()),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Image(
-                            bitmap = appIconBitmap,
-                            contentDescription = "App Icon",
-                            modifier = Modifier.size(80.dp)
-                        )
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        Text(
-                            text = stringResource(R.string.initial_prompt_fold),
-                            color = Color.White,
-                            fontSize = 16.sp,
-                            lineHeight = 22.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            textAlign = TextAlign.Center
-                        )
-                    }
-
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .verticalScroll(rememberScrollState()),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Surface(
-                            onClick = onNotFoldableClick,
-                            shape = RoundedCornerShape(14.dp),
-                            color = Color(0xFF24242B),
-                            modifier = Modifier.padding(bottom = 8.dp)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.btn_not_foldable),
-                                color = Color(0xFF81C7D4),
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                                softWrap = false,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(16.dp))
-
-                        Text(
-                            text = "Made by: Linzin 阿哲, MaRi",
-                            color = Color(0xFF8E8E93),
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium,
-                            letterSpacing = 0.5.sp
-                        )
-
-                        Spacer(modifier = Modifier.height(16.dp))
-
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            SocialMediaButton(
-                                iconRes = R.drawable.ic_youtube,
-                                onClick = { uriHandler.openUri(youtubeUrl) }
-                            )
-                            SocialMediaButton(
-                                iconRes = R.drawable.ic_facebook,
-                                onClick = { uriHandler.openUri(facebookUrl) }
-                            )
-                            SocialMediaButton(
-                                iconRes = R.drawable.ic_instagram,
-                                onClick = { uriHandler.openUri(instagramUrl) }
-                            )
-                            SocialMediaButton(
-                                iconRes = R.drawable.ic_github,
-                                onClick = { uriHandler.openUri(githubUrl) }
-                            )
-                        }
-                    }
-                }
-            } else {
-                // 直向佈局
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState()),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                        modifier = Modifier.padding(top = 20.dp)
-                    ) {
-                        Image(
-                            bitmap = appIconBitmap,
-                            contentDescription = "App Icon",
-                            modifier = Modifier.size(80.dp)
-                        )
-
-                        Spacer(modifier = Modifier.height(20.dp))
-
-                        Text(
-                            text = stringResource(R.string.initial_prompt_fold),
-                            color = Color.White,
-                            fontSize = 19.sp,
-                            lineHeight = 26.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(horizontal = 20.dp)
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(24.dp))
-
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.padding(bottom = 16.dp)
-                    ) {
-                        Surface(
-                            onClick = onNotFoldableClick,
-                            shape = RoundedCornerShape(14.dp),
-                            color = Color(0xFF24242B)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.btn_not_foldable),
-                                color = Color(0xFF81C7D4),
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Medium,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
-                            )
-                        }
-
-                        Text(
-                            text = "Made by: Linzin 阿哲, MaRi",
-                            color = Color(0xFF8E8E93),
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium,
-                            letterSpacing = 0.5.sp
-                        )
-
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            SocialMediaButton(
-                                iconRes = R.drawable.ic_youtube,
-                                onClick = { uriHandler.openUri(youtubeUrl) }
-                            )
-                            SocialMediaButton(
-                                iconRes = R.drawable.ic_facebook,
-                                onClick = { uriHandler.openUri(facebookUrl) }
-                            )
-                            SocialMediaButton(
-                                iconRes = R.drawable.ic_instagram,
-                                onClick = { uriHandler.openUri(instagramUrl) }
-                            )
-                            SocialMediaButton(
-                                iconRes = R.drawable.ic_github,
-                                onClick = { uriHandler.openUri(githubUrl) }
-                            )
-                        }
-                    }
-                }
-            }
-
-            Text(
-                text = "v$versionName",
-                fontSize = 11.sp,
-                fontFamily = FontFamily.Monospace,
-                color = Color.White.copy(alpha = 0.35f),
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .navigationBarsPadding()
-                    .padding(end = 4.dp, bottom = 2.dp)
-            )
-
-            if (showNonFoldableDialog) {
-                NonFoldableDialog(
-                    onDismiss = { showNonFoldableDialog = false },
-                    onAccept = {
-                        showNonFoldableDialog = false
-                        onEnterClockDirectly()
-                    }
-                )
-            }
-
-            if (showClamshellNoticeDialog) {
-                ClamshellNoticeDialog(
-                    onDismiss = {
-                        showClamshellNoticeDialog = false
-                        prefs.edit().putBoolean("pref_dismiss_clamshell_notice", true).apply()
-                    },
-                    onFallbackToNonFoldable = {
-                        showClamshellNoticeDialog = false
-                        prefs.edit().putBoolean("pref_dismiss_clamshell_notice", true).apply()
-                        showNonFoldableDialog = true
-                    }
-                )
-            }
-        }
-    }
-}
-
-// ==========================================
 // 7. 桌面時鐘主介面 (包含單/雙區塊編排)
 // ==========================================
 
@@ -3514,6 +2887,8 @@ fun DeskClockScreen(
     foldState: String = "--°",
     targetStateId: String = "3",
     hasHingeSensor: Boolean = true,
+    isClamshellDevice: Boolean = false,
+    isLegacyAndroid: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -3535,17 +2910,6 @@ fun DeskClockScreen(
 
     LaunchedEffect(extendCutout) {
         applyDisplayCutoutMode(window, extendCutout)
-    }
-
-    var updateInfo by remember { mutableStateOf<AppUpdateInfo?>(null) }
-    var isCheckingUpdate by remember { mutableStateOf(false) }
-
-    val currentVersionName = remember(context) {
-        try {
-            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.0.0"
-        } catch (e: Exception) {
-            "1.0.0"
-        }
     }
 
     LaunchedEffect(flipScreen180) {
@@ -3583,30 +2947,13 @@ fun DeskClockScreen(
         }
     }
 
-    LaunchedEffect(Unit) {
-        val info = checkForAppUpdate(currentVersionName)
-        if (info != null) {
-            updateInfo = info
-            if (info.hasUpdate) {
-                Toast.makeText(
-                    context,
-                    context.applicationContext.getString(R.string.toast_update_available, info.latestVersion),
-                    Toast.LENGTH_LONG
-                ).show()
-            }
-        }
-    }
-
     var burnInProtectionEnabled by remember {
         mutableStateOf(prefs.getBoolean("pref_burn_in_enabled", true))
     }
-    var showGestureTutorial by remember {
-        mutableStateOf(!prefs.getBoolean("pref_dismiss_gesture_tutorial", false))
+    var showGreetingChecklist by remember {
+        mutableStateOf(!prefs.getBoolean("pref_dismiss_greeting_checklist", false))
     }
-    var showLayoutTip by remember {
-        mutableStateOf(!prefs.getBoolean("pref_dismiss_layout_tip", false))
-    }
-    var isTutorialFromSettings by remember { mutableStateOf(false) }
+    var isGreetingFromSettings by remember { mutableStateOf(false) }
 
     var is24Hour by remember { mutableStateOf(prefs.getBoolean("pref_24_hour", false)) }
     var showBattery by remember { mutableStateOf(prefs.getBoolean("pref_show_battery", true)) }
@@ -4137,46 +3484,24 @@ fun DeskClockScreen(
                 onBurnInProtectionChange = { burnInProtectionEnabled = it },
                 onOpenTutorial = {
                     isSettingsOpen = false
-                    isTutorialFromSettings = true
-                    showGestureTutorial = true
-                },
-                updateInfo = updateInfo,
-                isCheckingUpdate = isCheckingUpdate,
-                onCheckUpdateClick = {
-                    CoroutineScope(Dispatchers.Main).launch {
-                        isCheckingUpdate = true
-                        val result = checkForAppUpdate(currentVersionName)
-                        isCheckingUpdate = false
-                        updateInfo = result
-                        if (result == null) {
-                            Toast.makeText(context, "檢查更新失敗，請確認網路連線", Toast.LENGTH_SHORT).show()
-                        } else if (!result.hasUpdate) {
-                            Toast.makeText(context, "目前已是最新版本 ($currentVersionName)", Toast.LENGTH_SHORT).show()
-                        }
-                    }
+                    isGreetingFromSettings = true
+                    showGreetingChecklist = true
                 },
                 onDismiss = { isSettingsOpen = false }
             )
         }
 
-        if (showGestureTutorial) {
-            GestureTutorialOverlay(
-                showDontShowAgain = !isTutorialFromSettings,
+        if (showGreetingChecklist) {
+            GreetingChecklistDialog(
+                showDontShowAgain = !isGreetingFromSettings,
+                isClamshellDevice = isClamshellDevice,
+                isLegacyAndroid = isLegacyAndroid,
                 onDismiss = { dontShowAgain ->
-                    showGestureTutorial = false
-                    if (!isTutorialFromSettings && dontShowAgain) {
-                        prefs.edit().putBoolean("pref_dismiss_gesture_tutorial", true).apply()
+                    showGreetingChecklist = false
+                    if (!isGreetingFromSettings && dontShowAgain) {
+                        prefs.edit().putBoolean("pref_dismiss_greeting_checklist", true).apply()
                     }
-                    isTutorialFromSettings = false
-                }
-            )
-        } else if (showLayoutTip) {
-            LayoutTipOverlay(
-                onDismiss = { dontShowAgain ->
-                    showLayoutTip = false
-                    if (dontShowAgain) {
-                        prefs.edit().putBoolean("pref_dismiss_layout_tip", true).apply()
-                    }
+                    isGreetingFromSettings = false
                 }
             )
         }
@@ -4193,6 +3518,15 @@ fun MainClockSection(
     showBattery: Boolean,
     batteryState: BatteryState,
     isUiLocked: Boolean,
+    allowSecondsToggle: Boolean = true,
+    digitalStyleOverride: Int? = null,
+    onDigitalStyleChange: ((Int) -> Unit)? = null,
+    analogStyleOverride: Int? = null,
+    onAnalogStyleChange: ((Int) -> Unit)? = null,
+    flipStyleOverride: Int? = null,
+    onFlipStyleChange: ((Int) -> Unit)? = null,
+    backgroundAlpha: Float = 1f,
+    overrideBackgroundColor: Color? = null,
     modifier: Modifier = Modifier
 ) {
     Box(modifier = modifier) {
@@ -4203,6 +3537,15 @@ fun MainClockSection(
             showCornerDate = showCornerDate,
             showHingeAngle = showHingeAngle,
             isUiLocked = isUiLocked,
+            allowSecondsToggle = allowSecondsToggle,
+            digitalStyleOverride = digitalStyleOverride,
+            onDigitalStyleChange = onDigitalStyleChange,
+            analogStyleOverride = analogStyleOverride,
+            onAnalogStyleChange = onAnalogStyleChange,
+            flipStyleOverride = flipStyleOverride,
+            onFlipStyleChange = onFlipStyleChange,
+            backgroundAlpha = backgroundAlpha,
+            overrideBackgroundColor = overrideBackgroundColor,
             modifier = Modifier.fillMaxSize()
         )
 
@@ -4226,6 +3569,15 @@ fun MainClockPager(
     showCornerDate: Boolean,
     showHingeAngle: Boolean,
     isUiLocked: Boolean,
+    allowSecondsToggle: Boolean = true,
+    digitalStyleOverride: Int? = null,
+    onDigitalStyleChange: ((Int) -> Unit)? = null,
+    analogStyleOverride: Int? = null,
+    onAnalogStyleChange: ((Int) -> Unit)? = null,
+    flipStyleOverride: Int? = null,
+    onFlipStyleChange: ((Int) -> Unit)? = null,
+    backgroundAlpha: Float = 1f,
+    overrideBackgroundColor: Color? = null,
     modifier: Modifier = Modifier
 ) {
     VerticalPager(
@@ -4239,20 +3591,35 @@ fun MainClockPager(
                 is24Hour = is24Hour,
                 showCornerDate = showCornerDate,
                 showHingeAngle = showHingeAngle,
-                isUiLocked = isUiLocked
+                isUiLocked = isUiLocked,
+                allowSecondsToggle = allowSecondsToggle,
+                overrideStyleIndex = digitalStyleOverride,
+                onStyleIndexChange = onDigitalStyleChange,
+                backgroundAlpha = backgroundAlpha,
+                overrideBackgroundColor = overrideBackgroundColor
             )
             1 -> AnalogClockFace(
                 foldState = foldState,
                 showCornerDate = showCornerDate,
                 showHingeAngle = showHingeAngle,
-                isUiLocked = isUiLocked
+                isUiLocked = isUiLocked,
+                allowSecondsToggle = allowSecondsToggle,
+                overrideStyleIndex = analogStyleOverride,
+                onStyleIndexChange = onAnalogStyleChange,
+                backgroundAlpha = backgroundAlpha,
+                overrideBackgroundColor = overrideBackgroundColor
             )
             2 -> FlipClockFace(
                 foldState = foldState,
                 is24Hour = is24Hour,
                 showCornerDate = showCornerDate,
                 showHingeAngle = showHingeAngle,
-                isUiLocked = isUiLocked
+                isUiLocked = isUiLocked,
+                allowSecondsToggle = allowSecondsToggle,
+                overrideStyleIndex = flipStyleOverride,
+                onStyleIndexChange = onFlipStyleChange,
+                backgroundAlpha = backgroundAlpha,
+                overrideBackgroundColor = overrideBackgroundColor
             )
         }
     }
@@ -4269,6 +3636,8 @@ fun SideWidgetPager(
     is24Hour: Boolean = false,
     isUiLocked: Boolean,
     calendarEvents: List<UpcomingCalendarEvent>,
+    backgroundAlpha: Float = 1f,
+    overrideBackgroundColor: Color? = null,
     modifier: Modifier = Modifier
 ) {
     VerticalPager(
@@ -4277,7 +3646,11 @@ fun SideWidgetPager(
         modifier = modifier
     ) { page ->
         when (page % 2) {
-            0 -> SideDateWidget(calendarEvents = calendarEvents)
+            0 -> SideDateWidget(
+                calendarEvents = calendarEvents,
+                backgroundAlpha = backgroundAlpha,
+                overrideBackgroundColor = overrideBackgroundColor
+            )
             1 -> SideWeatherWidget(
                 weatherEnabled = weatherEnabled,
                 weatherInfo = weatherInfo,
@@ -4288,7 +3661,9 @@ fun SideWidgetPager(
                     }
                 },
                 isFahrenheit = isFahrenheit,
-                is24Hour = is24Hour
+                is24Hour = is24Hour,
+                backgroundAlpha = backgroundAlpha,
+                overrideBackgroundColor = overrideBackgroundColor
             )
         }
     }
@@ -4301,6 +3676,8 @@ fun SideWidgetPager(
 @Composable
 fun SideDateWidget(
     calendarEvents: List<UpcomingCalendarEvent> = emptyList(),
+    backgroundAlpha: Float = 1f,
+    overrideBackgroundColor: Color? = null,
     modifier: Modifier = Modifier
 ) {
     var currentTime by remember { mutableStateOf(System.currentTimeMillis()) }
@@ -4349,11 +3726,12 @@ fun SideDateWidget(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background((overrideBackgroundColor ?: Color.Black).copy(alpha = backgroundAlpha))
     ) {
         val containerWidth = maxWidth
-        val scale = (maxHeight / 360.dp).coerceIn(1.0f, 1.85f)
-        val horizontalPad = (18.dp * scale).coerceAtMost(36.dp)
+        // 支援小工具預覽等比縮小（原下限 1.0f 會在 4x2/4x1 預覽中過度放大導致擠壓）
+        val scale = minOf(maxHeight / 360.dp, maxWidth / 165.dp).coerceIn(0.32f, 1.85f)
+        val horizontalPad = (18.dp * scale).coerceIn(6.dp, 36.dp)
 
         val maxEventsToShow = when {
             maxHeight < 280.dp -> 1
@@ -4588,12 +3966,14 @@ fun SideWeatherWidget(
     onRefresh: () -> Unit = {},
     isFahrenheit: Boolean,
     is24Hour: Boolean = false,
+    backgroundAlpha: Float = 1f,
+    overrideBackgroundColor: Color? = null,
     modifier: Modifier = Modifier
 ) {
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background((overrideBackgroundColor ?: Color.Black).copy(alpha = backgroundAlpha))
             .padding(horizontal = 14.dp, vertical = 10.dp)
     ) {
         if (!weatherEnabled) {
@@ -4860,6 +4240,11 @@ fun DigitalClockFace(
     showCornerDate: Boolean = true,
     showHingeAngle: Boolean = true,
     isUiLocked: Boolean = false,
+    allowSecondsToggle: Boolean = true,
+    overrideStyleIndex: Int? = null,
+    onStyleIndexChange: ((Int) -> Unit)? = null,
+    backgroundAlpha: Float = 1f,
+    overrideBackgroundColor: Color? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -4867,14 +4252,17 @@ fun DigitalClockFace(
 
     var currentTime by remember { mutableStateOf(System.currentTimeMillis()) }
 
-    val availableStyles = remember { listOf("tk", "ttn", "rafm") }
-    var currentStyleIndex by remember {
+    val availableStyles = remember { ClockFaceRegistry.digitalFaces.map { it.stylePrefix } }
+    var internalStyleIndex by remember {
         mutableIntStateOf(prefs.getInt("pref_digital_style_idx", 0).coerceIn(0, availableStyles.size - 1))
     }
+    val currentStyleIndex = (overrideStyleIndex ?: internalStyleIndex).coerceIn(0, availableStyles.size - 1)
     val currentStyle = availableStyles[currentStyleIndex % availableStyles.size]
 
-    var showSeconds by remember {
-        mutableStateOf(prefs.getBoolean("pref_digital_show_sec", false))
+    var showSeconds by remember(allowSecondsToggle) {
+        mutableStateOf(
+            if (allowSecondsToggle) prefs.getBoolean("pref_digital_show_sec", false) else false
+        )
     }
 
     LaunchedEffect(showSeconds) {
@@ -4912,7 +4300,7 @@ fun DigitalClockFace(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background((overrideBackgroundColor ?: Color.Black).copy(alpha = backgroundAlpha))
             .windowInsetsPadding(WindowInsets.displayCutout)
             .padding(horizontal = horizontalPad, vertical = 20.dp)
             .pointerInput(availableStyles, isUiLocked) {
@@ -4952,18 +4340,25 @@ fun DigitalClockFace(
                         if (!isUiLocked && !movedTooMuch && elapsed in 30L..450L) {
                             when (maxPointers) {
                                 2 -> {
-                                    currentStyleIndex = (currentStyleIndex + 1) % availableStyles.size
-                                    prefs.edit().putInt("pref_digital_style_idx", currentStyleIndex).apply()
+                                    val nextIdx = (currentStyleIndex + 1) % availableStyles.size
+                                    if (onStyleIndexChange != null) {
+                                        onStyleIndexChange(nextIdx)
+                                    } else {
+                                        internalStyleIndex = nextIdx
+                                        prefs.edit().putInt("pref_digital_style_idx", nextIdx).apply()
+                                    }
                                     lastSingleTapTime = 0L
                                 }
                                 1 -> {
-                                    val now = System.currentTimeMillis()
-                                    if (now - lastSingleTapTime < 320L) {
-                                        showSeconds = !showSeconds
-                                        prefs.edit().putBoolean("pref_digital_show_sec", showSeconds).apply()
-                                        lastSingleTapTime = 0L
-                                    } else {
-                                        lastSingleTapTime = now
+                                    if (allowSecondsToggle) {
+                                        val now = System.currentTimeMillis()
+                                        if (now - lastSingleTapTime < 320L) {
+                                            showSeconds = !showSeconds
+                                            prefs.edit().putBoolean("pref_digital_show_sec", showSeconds).apply()
+                                            lastSingleTapTime = 0L
+                                        } else {
+                                            lastSingleTapTime = now
+                                        }
                                     }
                                 }
                             }
@@ -5082,6 +4477,11 @@ fun AnalogClockFace(
     showCornerDate: Boolean = true,
     showHingeAngle: Boolean = true,
     isUiLocked: Boolean = false,
+    allowSecondsToggle: Boolean = true,
+    overrideStyleIndex: Int? = null,
+    onStyleIndexChange: ((Int) -> Unit)? = null,
+    backgroundAlpha: Float = 1f,
+    overrideBackgroundColor: Color? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -5089,21 +4489,21 @@ fun AnalogClockFace(
 
     var currentTime by remember { mutableStateOf(System.currentTimeMillis()) }
 
-    var analogStyleIndex by remember {
-        mutableIntStateOf(prefs.getInt("pref_analog_style_idx", 0).coerceIn(0, 2))
+    val analogCount = ClockFaceRegistry.analogFaces.size
+    var internalAnalogIndex by remember {
+        mutableIntStateOf(prefs.getInt("pref_analog_style_idx", 0).coerceIn(0, analogCount - 1))
     }
+    val analogStyleIndex = (overrideStyleIndex ?: internalAnalogIndex).coerceIn(0, analogCount - 1)
 
-    var showSeconds by remember {
-        mutableStateOf(prefs.getBoolean("pref_analog_show_sec", true))
+    var showSeconds by remember(allowSecondsToggle) {
+        mutableStateOf(
+            if (allowSecondsToggle) prefs.getBoolean("pref_analog_show_sec", true) else false
+        )
     }
 
 // 👉 1. 僅載入當前選中錶盤的 4 張數字圖，節省 2/3 向量快取記憶體
     val (res12, res6, res3, res9) = remember(analogStyleIndex) {
-        when (analogStyleIndex) {
-            0 -> listOf(R.drawable.abw_12, R.drawable.abw_6, R.drawable.abw_3, R.drawable.abw_9)
-            1 -> listOf(R.drawable.oet_12, R.drawable.oet_6, R.drawable.oet_3, R.drawable.oet_9)
-            else -> listOf(R.drawable.zmg_12, R.drawable.zmg_6, R.drawable.zmg_3, R.drawable.zmg_9)
-        }
+        ClockFaceRegistry.getAnalogCardinalDrawables(analogStyleIndex)
     }
     val painter12 = painterResource(id = res12)
     val painter6 = painterResource(id = res6)
@@ -5152,10 +4552,12 @@ fun AnalogClockFace(
         else -> Color(0xFF161413)
     }
 
+    val effectiveBgColor = (overrideBackgroundColor ?: currentBgColor).copy(alpha = backgroundAlpha)
+
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(currentBgColor)
+            .background(effectiveBgColor)
             .pointerInput(isUiLocked) {
                 awaitPointerEventScope {
                     var lastSingleTapTime = 0L
@@ -5192,18 +4594,25 @@ fun AnalogClockFace(
                         if (!isUiLocked && !movedTooMuch && elapsed in 30L..450L) {
                             when (maxPointers) {
                                 2 -> {
-                                    analogStyleIndex = (analogStyleIndex + 1) % 3
-                                    prefs.edit().putInt("pref_analog_style_idx", analogStyleIndex).apply()
+                                    val nextIdx = (analogStyleIndex + 1) % analogCount
+                                    if (onStyleIndexChange != null) {
+                                        onStyleIndexChange(nextIdx)
+                                    } else {
+                                        internalAnalogIndex = nextIdx
+                                        prefs.edit().putInt("pref_analog_style_idx", nextIdx).apply()
+                                    }
                                     lastSingleTapTime = 0L
                                 }
                                 1 -> {
-                                    val now = System.currentTimeMillis()
-                                    if (now - lastSingleTapTime < 320L) {
-                                        showSeconds = !showSeconds
-                                        prefs.edit().putBoolean("pref_analog_show_sec", showSeconds).apply()
-                                        lastSingleTapTime = 0L
-                                    } else {
-                                        lastSingleTapTime = now
+                                    if (allowSecondsToggle) {
+                                        val now = System.currentTimeMillis()
+                                        if (now - lastSingleTapTime < 320L) {
+                                            showSeconds = !showSeconds
+                                            prefs.edit().putBoolean("pref_analog_show_sec", showSeconds).apply()
+                                            lastSingleTapTime = 0L
+                                        } else {
+                                            lastSingleTapTime = now
+                                        }
                                     }
                                 }
                             }
@@ -5853,6 +5262,11 @@ fun FlipClockFace(
     showCornerDate: Boolean = true,
     showHingeAngle: Boolean = true,
     isUiLocked: Boolean = false,
+    allowSecondsToggle: Boolean = true,
+    overrideStyleIndex: Int? = null,
+    onStyleIndexChange: ((Int) -> Unit)? = null,
+    backgroundAlpha: Float = 1f,
+    overrideBackgroundColor: Color? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -5860,14 +5274,17 @@ fun FlipClockFace(
 
     var currentTime by remember { mutableStateOf(System.currentTimeMillis()) }
 
-    val availableStyles = remember { listOf("pp", "fft") }
-    var currentStyleIndex by remember {
+    val availableStyles = remember { ClockFaceRegistry.flipFaces.map { it.stylePrefix } }
+    var internalStyleIndex by remember {
         mutableIntStateOf(prefs.getInt("pref_flip_style_idx", 0).coerceIn(0, availableStyles.size - 1))
     }
+    val currentStyleIndex = (overrideStyleIndex ?: internalStyleIndex).coerceIn(0, availableStyles.size - 1)
     val currentStyle = availableStyles[currentStyleIndex % availableStyles.size]
 
-    var showSeconds by remember {
-        mutableStateOf(prefs.getBoolean("pref_flip_show_sec", false))
+    var showSeconds by remember(allowSecondsToggle) {
+        mutableStateOf(
+            if (allowSecondsToggle) prefs.getBoolean("pref_flip_show_sec", false) else false
+        )
     }
 
     LaunchedEffect(showSeconds) {
@@ -5902,7 +5319,7 @@ fun FlipClockFace(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background((overrideBackgroundColor ?: Color.Black).copy(alpha = backgroundAlpha))
             .windowInsetsPadding(WindowInsets.displayCutout)
             .padding(horizontal = 22.dp, vertical = 14.dp)
             .pointerInput(availableStyles, isUiLocked) {
@@ -5942,18 +5359,25 @@ fun FlipClockFace(
                         if (!isUiLocked && !movedTooMuch && elapsed in 30L..450L) {
                             when (maxPointers) {
                                 2 -> {
-                                    currentStyleIndex = (currentStyleIndex + 1) % availableStyles.size
-                                    prefs.edit().putInt("pref_flip_style_idx", currentStyleIndex).apply()
+                                    val nextIdx = (currentStyleIndex + 1) % availableStyles.size
+                                    if (onStyleIndexChange != null) {
+                                        onStyleIndexChange(nextIdx)
+                                    } else {
+                                        internalStyleIndex = nextIdx
+                                        prefs.edit().putInt("pref_flip_style_idx", nextIdx).apply()
+                                    }
                                     lastSingleTapTime = 0L
                                 }
                                 1 -> {
-                                    val now = System.currentTimeMillis()
-                                    if (now - lastSingleTapTime < 320L) {
-                                        showSeconds = !showSeconds
-                                        prefs.edit().putBoolean("pref_flip_show_sec", showSeconds).apply()
-                                        lastSingleTapTime = 0L
-                                    } else {
-                                        lastSingleTapTime = now
+                                    if (allowSecondsToggle) {
+                                        val now = System.currentTimeMillis()
+                                        if (now - lastSingleTapTime < 320L) {
+                                            showSeconds = !showSeconds
+                                            prefs.edit().putBoolean("pref_flip_show_sec", showSeconds).apply()
+                                            lastSingleTapTime = 0L
+                                        } else {
+                                            lastSingleTapTime = now
+                                        }
                                     }
                                 }
                             }
@@ -6162,10 +5586,9 @@ class MainActivity : ComponentActivity(), SensorEventListener {
     private var hasHingeSensor = false
     private var isClamshell = false
     private var lastRecordedHingeAngle: Float = -1f
-    private var isNonFoldableBypassed = false
 
     private var foldState by mutableStateOf("--°")
-    private var showClockScreen by mutableStateOf(false)
+    private var showClockScreen by mutableStateOf(true)
     private lateinit var sensorManager: SensorManager
     private var hingeAngleSensor: Sensor? = null
 
@@ -6204,13 +5627,7 @@ class MainActivity : ComponentActivity(), SensorEventListener {
 
         if (!hasHingeSensor) {
             foldState = "NO_HINGE"
-            val prefs = getSharedPreferences("desk_clock_prefs", Context.MODE_PRIVATE)
-            val bypassCount = prefs.getInt("pref_non_fold_bypass_count", 0)
-            if (bypassCount >= 3) {
-                isNonFoldableBypassed = true
-                showClockScreen = true
-                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-            }
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         }
 
         setContent {
@@ -6254,59 +5671,27 @@ class MainActivity : ComponentActivity(), SensorEventListener {
                 LocalDensity provides clampedDensity
             ) {
                 MaterialTheme(colorScheme = DeskClockColorScheme) {
-                    val appPrefs = remember { getSharedPreferences("desk_clock_prefs", Context.MODE_PRIVATE) }
-                    var showLegacyAndroidDialog by remember {
-                        val isLegacy = Build.VERSION.SDK_INT <= Build.VERSION_CODES.S_V2
-                        val dismissed = appPrefs.getBoolean("pref_dismiss_legacy_android_notice", false)
-                        mutableStateOf(isLegacy && !dismissed)
-                    }
-                    BackHandler(enabled = showClockScreen) {
-                        val prefs = getSharedPreferences("desk_clock_prefs", Context.MODE_PRIVATE)
-                        val bypassCount = prefs.getInt("pref_non_fold_bypass_count", 0)
+                    val isLegacyAndroid = Build.VERSION.SDK_INT <= Build.VERSION_CODES.S_V2
+                    val isFoldedShut = lastRecordedHingeAngle in 0f..45f
+                    val isClamshellDevice = hasHingeSensor && isTallAspectRatio() && !isFoldedShut
 
-                        if (!hasHingeSensor && bypassCount >= 3) {
-                            finish()
-                        } else {
+                    BackHandler(enabled = true) {
+                        if (isRearDisplayActive) {
                             isRearDisplayActive = false
-                            isNonFoldableBypassed = false
-                            showClockScreen = false
                             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                             requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
                             safelyResetDeviceState()
                         }
+                        finish()
                     }
 
-                    if (showLegacyAndroidDialog) {
-                        LegacyAndroidNoticeDialog(
-                            onDismiss = {
-                                showLegacyAndroidDialog = false
-                                appPrefs.edit().putBoolean("pref_dismiss_legacy_android_notice", true).apply()
-                            }
-                        )
-                    }
-
-                    if (showClockScreen) {
-                        DeskClockScreen(
-                            foldState = foldState,
-                            targetStateId = targetStateId,
-                            hasHingeSensor = hasHingeSensor
-                        )
-                    } else {
-                        val isFoldedShut = lastRecordedHingeAngle in 0f..45f
-                        val isClamshellDevice = hasHingeSensor && isTallAspectRatio() && !isFoldedShut
-                        val isOpenedWide = lastRecordedHingeAngle >= 160f || lastRecordedHingeAngle < 0f
-
-                        InitialScreen(
-                            hasHingeSensor = hasHingeSensor,
-                            isClamshell = isClamshellDevice,
-                            shouldPromptClamshell = isClamshellDevice && isOpenedWide,
-                            onEnterClockDirectly = {
-                                isNonFoldableBypassed = true
-                                showClockScreen = true
-                                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                            }
-                        )
-                    }
+                    DeskClockScreen(
+                        foldState = foldState,
+                        targetStateId = targetStateId,
+                        hasHingeSensor = hasHingeSensor,
+                        isClamshellDevice = isClamshellDevice,
+                        isLegacyAndroid = isLegacyAndroid
+                    )
                 }
             }
         }
@@ -6332,12 +5717,10 @@ class MainActivity : ComponentActivity(), SensorEventListener {
             sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_UI)
         }
 
-        // 從後台切回 APP 時，若正在時鐘介面，重新恢復全螢幕沉浸模式
+        // 從後台切回 APP 時，恢復全螢幕沉浸模式
         if (showClockScreen) {
             setImmersiveMode(window, true)
-            val prefs = getSharedPreferences("desk_clock_prefs", Context.MODE_PRIVATE)
-            val isPermanentBypass = !hasHingeSensor && prefs.getInt("pref_non_fold_bypass_count", 0) >= 3
-            if (isPermanentBypass) {
+            if (!hasHingeSensor) {
                 requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
             }
         }
@@ -6363,23 +5746,13 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         super.onStop()
         sensorManager.unregisterListener(this)
 
-        val prefs = getSharedPreferences("desk_clock_prefs", Context.MODE_PRIVATE)
-        val isPermanentBypass = !hasHingeSensor && prefs.getInt("pref_non_fold_bypass_count", 0) >= 3
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        setImmersiveMode(window, false)
 
-        // 如果是已永久放行的非摺疊機，按 Home 鍵退回後台時，不要重置 showClockScreen
-        if (isPermanentBypass) {
-            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            setImmersiveMode(window, false)
-            return
-        }
-
-        // 一般大摺疊機：離開 APP 時釋放全域覆寫鎖定並重置狀態
-        if (isRearDisplayActive || showClockScreen) {
+        // 若大摺疊機處於外螢幕覆寫狀態，離開 APP 時釋放全域覆寫鎖定
+        if (isRearDisplayActive) {
             isRearDisplayActive = false
-            showClockScreen = false
-            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-            setImmersiveMode(window, false)
             safelyResetDeviceState()
         }
     }
@@ -6396,31 +5769,25 @@ class MainActivity : ComponentActivity(), SensorEventListener {
             lastRecordedHingeAngle = currentAngle
             foldState = "${currentAngle.toInt()}°"
 
-            if (isClamshell || isNonFoldableBypassed) {
+            if (isClamshell) {
                 return
             }
 
-            // 完全展開 (> 150°)：無條件退出外螢幕並回歸內螢幕
+            // 完全展開 (> 150°)：退出外螢幕覆寫並回歸一般顯示
             if (currentAngle > 150f) {
-                if (showClockScreen || isRearDisplayActive) {
+                if (isRearDisplayActive) {
                     isRearDisplayActive = false
-                    showClockScreen = false
-                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-                    setImmersiveMode(window, false)
                     safelyResetDeviceState()
                 }
                 return
             }
 
-            // 完全閉合 (<= 5°)：退出時鐘，恢復預設外螢幕狀態
+            // 完全閉合 (<= 5°)：退出外螢幕覆寫
             if (currentAngle <= 5f) {
-                if (showClockScreen || isRearDisplayActive) {
+                if (isRearDisplayActive) {
                     isRearDisplayActive = false
-                    showClockScreen = false
-                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-                    setImmersiveMode(window, false)
                     safelyResetDeviceState()
                 }
                 return
@@ -6428,14 +5795,11 @@ class MainActivity : ComponentActivity(), SensorEventListener {
 
             // 半摺角度 (30° ~ 120°)：觸發外螢幕橫向時鐘
             if (currentAngle in 30f..120f) {
-                if (!showClockScreen) {
-                    showClockScreen = true
-
+                if (!isRearDisplayActive) {
                     val prefs = getSharedPreferences("desk_clock_prefs", Context.MODE_PRIVATE)
                     val isFlipped = prefs.getBoolean("pref_flip_screen_180", false)
 
                     requestedOrientation = if (isFlipped) {
-                        // 若先前有開啟反轉，直接強制鎖定在 90° 橫向
                         ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
                     } else if (isMotorolaDevice || isClamshell || isTallAspectRatio()) {
                         ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE

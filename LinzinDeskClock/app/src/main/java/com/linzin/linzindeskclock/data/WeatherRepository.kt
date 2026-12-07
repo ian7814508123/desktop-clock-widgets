@@ -10,6 +10,7 @@ import android.util.Log
 import com.linzin.linzindeskclock.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -33,7 +34,72 @@ data class WeatherInfo(
 
 class WeatherRepository(private val context: Context) {
 
-    suspend fun getWeatherData(defaultCityName: String = context.getString(R.string.weather_location_default)): WeatherInfo? =
+    companion object {
+        private const val CACHE_PREFS = "desk_clock_weather_cache"
+        private const val KEY_CACHE_JSON = "cached_weather_json"
+        private const val KEY_CACHE_TS = "cached_weather_ts"
+    }
+
+    /**
+     * 同步讀取最近一次快取的天氣資訊（供 Glance Widget 即時渲染用）
+     */
+    fun getCachedWeather(): WeatherInfo? {
+        val prefs = context.getSharedPreferences(CACHE_PREFS, Context.MODE_PRIVATE)
+        val raw = prefs.getString(KEY_CACHE_JSON, null) ?: return null
+        return try {
+            val obj = JSONObject(raw)
+            val hourlyArr = obj.optJSONArray("hourly") ?: JSONArray()
+            val hourlyList = buildList {
+                for (i in 0 until hourlyArr.length()) {
+                    val h = hourlyArr.optJSONObject(i) ?: continue
+                    add(
+                        HourlyWeather(
+                            hourOfDay = h.optInt("hour", 0),
+                            tempC = h.optDouble("temp", 0.0).toFloat(),
+                            weatherCode = h.optInt("code", 0)
+                        )
+                    )
+                }
+            }
+            WeatherInfo(
+                cityName = obj.optString("city", ""),
+                currentTempC = obj.optDouble("temp", 0.0).toFloat(),
+                currentWeatherCode = obj.optInt("code", 0),
+                hourlyList = hourlyList
+            )
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun saveWeatherCache(info: WeatherInfo) {
+        try {
+            val hourlyArr = JSONArray()
+            info.hourlyList.forEach { h ->
+                hourlyArr.put(
+                    JSONObject().apply {
+                        put("hour", h.hourOfDay)
+                        put("temp", h.tempC.toDouble())
+                        put("code", h.weatherCode)
+                    }
+                )
+            }
+            val root = JSONObject().apply {
+                put("city", info.cityName)
+                put("temp", info.currentTempC.toDouble())
+                put("code", info.currentWeatherCode)
+                put("hourly", hourlyArr)
+            }
+            context.getSharedPreferences(CACHE_PREFS, Context.MODE_PRIVATE)
+                .edit()
+                .putString(KEY_CACHE_JSON, root.toString())
+                .putLong(KEY_CACHE_TS, System.currentTimeMillis())
+                .apply()
+        } catch (_: Exception) {
+        }
+    }
+
+    suspend fun getWeatherData(defaultCityName: String = "Taipei"): WeatherInfo? =
         withContext(Dispatchers.IO) {
             try {
                 val prefs = context.getSharedPreferences("desk_clock_prefs", Context.MODE_PRIVATE)
@@ -90,7 +156,9 @@ class WeatherRepository(private val context: Context) {
                 }
 
                 val finalCityName = detectedCity?.takeIf { it.isNotBlank() } ?: defaultCityName
-                fetchOpenMeteoWeather(finalLat, finalLon, finalCityName)
+                fetchOpenMeteoWeather(finalLat, finalLon, finalCityName)?.also { info ->
+                    saveWeatherCache(info)
+                }
             } catch (e: Exception) {
                 Log.e("WeatherRepository", "Failed to get weather data", e)
                 null

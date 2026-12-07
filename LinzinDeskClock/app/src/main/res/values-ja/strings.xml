@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Linzin デスククロック</string>
+    <string name="app_name">デスククロック</string>
 
     <string name="initial_prompt_fold">スマートフォンを半折りにして\nカバー画面でデスククロックを起動してください</string>
 
@@ -30,19 +30,11 @@
     <string name="layout_tip_dual_left">2分割 (左大 : 右小)</string>
     <string name="layout_tip_dual_right">2分割 (左小 : 右大)</string>
 
-    <!-- 非摺疊裝置彩蛋與提示 -->
-    <string name="btn_not_foldable">折りたたみ端末ではない？</string>
-    <string name="toast_liar_foldable">嘘をつかないで、大画面折りたたみ端末ですよね？</string>
+    <!-- ガイドチェックリスト -->
+    <string name="greeting_title">クイックガイド</string>
+    <string name="greeting_widget_title">ホーム画面ウィジェット</string>
+    <string name="greeting_widget_desc">ホーム画面を長押ししてウィジェットを追加できます。ウィジェットごとに独立してデザインやレイアウトを設定でき、ロック解除時はタップして同じジェスチャーで編集できます。</string>
     <string name="pref_hinge_unsupported">ヒンジセンサー非搭載（非折りたたみ端末）</string>
-    <string name="non_fold_dialog_title">あらら…残念ですね…</string>
-    <string name="non_fold_dialog_desc">このアプリは大画面折りたたみ端末向けに設計されています。一般的なスマートフォンではヒンジ角度が検出できないため、デスククロックモードを起動できません。\nでも…SNSをフォローして応援してくれるなら、特別に許可するかもしれませんよ…🤔</string>
-    <string name="non_fold_btn_reject">あなた、ご自分のことばかりですのね</string>
-    <string name="non_fold_btn_accept">私にできることなら何でもするから！</string>
-    <string name="toast_reject_1">信じられない…</string>
-    <string name="toast_reject_2">喧嘩売ってるの？</string>
-    <string name="toast_reject_3">（泣き崩れる）</string>
-    <string name="toast_accept_thanks">お時間をいただきありがとうございました！</string>
-    <string name="toast_accept_permanent">了解です！もう通知しません。ご自由にお使いください！</string>
 
     <!-- 設定對話框：版面佈局設定 -->
     <string name="settings_title">時計設定</string>
@@ -111,11 +103,15 @@
     <string name="timeout_30m">30 分</string>
     <string name="timeout_1h">1 時間</string>
     <string name="timeout_3h">3 時間</string>
-    <string name="timeout_never">無制限 (画面をオフにしない)</string>
+    <string name="timeout_never">無制限</string>
+    <string name="timeout_infinite_short">無制限</string>
+    <string name="timeout_format_minutes">%1$d 分</string>
+    <string name="timeout_format_hours">%1$d 時間</string>
+    <string name="timeout_format_hours_minutes">%1$d 時間 %2$d 分</string>
 
     <!-- 設定對話框：說明指南連結 -->
-    <string name="pref_tutorial_title">ジェスチャー操作ガイド</string>
-    <string name="pref_tutorial_desc">操作ジェスチャーとクイック切り替え機能の確認</string>
+    <string name="pref_tutorial_title">クイックガイドとジェスチャー</string>
+    <string name="pref_tutorial_desc">操作ジェスチャー・ウィジェット・端末互換性の確認</string>
 
     <!-- 智慧建議：切換雙區塊對話框 -->
     <string name="layout_switch_dialog_title">2分割レイアウトの推奨</string>
@@ -124,18 +120,17 @@
     <string name="layout_switch_opt_left">はい (左大 : 右小)</string>
     <string name="layout_switch_opt_right">はい (右大 : 左小)</string>
 
-    <!-- 更新檢查相關 -->
-    <string name="toast_update_available">新しいバージョン (%1$s) が見つかりました！設定の下部から更新してください</string>
-    <string name="toast_update_failed">アップデートの確認に失敗しました。ネットワーク接続を確認してください</string>
-    <string name="toast_update_latest">最新バージョンです (%1$s)</string>
-
+    <!-- 作者とバージョン情報 -->
     <string name="settings_version_title">バージョン情報</string>
     <string name="settings_version_current">現在のバージョン：v%1$s (Build %2$s)</string>
-    <string name="settings_btn_check_update">更新を確認</string>
-    <string name="settings_btn_checking_update">確認中...</string>
-    <string name="settings_update_available_title">新バージョンが利用可能です：%1$s</string>
-    <string name="settings_update_available_desc">GitHubで新しいリリースが公開されています。アップデートをお勧めします。</string>
-    <string name="settings_btn_go_to_github_releases">GitHub Releases でダウンロード</string>
+    <string name="settings_author_title">作者情報</string>
+    <string name="settings_author_placeholder">未設定</string>
+
+    <!-- ウィジェットエディタ -->
+    <string name="widget_editor_title">ウィジェット編集</string>
+    <string name="widget_editor_save">ホーム画面に適用</string>
+    <string name="widget_editor_lock_on">ロック中（ホーム画面タップ無効）</string>
+    <string name="widget_editor_lock_off">ロック解除（タップして編集）</string>
 
     <string name="legacy_android_dialog_title">旧バージョン Android の互換性について</string>
     <string name="legacy_android_dialog_desc">お使いの端末は Android 12 以前のため、新しいシステム API を必要とする一部機能は制限または利用できません：\n\n• 折りたたみ検知：ヒンジ角度とカバー画面の自動切替は Android 11 以降が必要です（通常画面モードで動作します）。\n• 焼き付き防止グリッド：シェーダー処理には Android 13 以降が必要です。\n• パンチホール黒帯切替：切り欠き領域の制御は Android 9.0 以降が必要です。\n• 天気の位置情報：キャッシュされた位置情報のみ使用します。更新されない場合は地図アプリを一度開いてください。</string>

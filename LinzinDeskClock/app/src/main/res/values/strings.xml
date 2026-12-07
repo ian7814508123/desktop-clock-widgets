@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Linzin Desk Clock</string>
+    <string name="app_name">Desk Clock</string>
 
     <string name="initial_prompt_fold">Please fold the device halfway\nto activate Desk Clock on the cover screen.</string>
 
@@ -29,19 +29,11 @@
     <string name="layout_tip_dual_left">Split (Left Large)</string>
     <string name="layout_tip_dual_right">Split (Right Large)</string>
 
-    <!-- Non-foldable Easter Egg & Dialog -->
-    <string name="btn_not_foldable">Not a book-style foldable?</string>
-    <string name="toast_liar_foldable">Cut the crap, you\'re literally using a book-style foldable!</string>
+    <!-- Greeting Checklist -->
+    <string name="greeting_title">Quick Start Guide</string>
+    <string name="greeting_widget_title">Home Screen Widgets</string>
+    <string name="greeting_widget_desc">Long-press your home screen to add Desk Clock widgets. Each widget supports independent styles and layouts—tap an unlocked widget anytime to edit with the same gestures.</string>
     <string name="pref_hinge_unsupported">This device lacks a hinge angle sensor (Not a foldable).</string>
-    <string name="non_fold_dialog_title">Oh no... what a pity...</string>
-    <string name="non_fold_dialog_desc">This app is designed specifically for large foldable phones. Regular smartphones cannot detect hinge angles, so desk clock mode normally won\'t trigger.\n\nHowever... if you\'re willing to help boost my popularity by following my social platforms, I might consider making an exception for you... 🤔</string>
-    <string name="non_fold_btn_reject">You only ever think about yourself, don\'t you?</string>
-    <string name="non_fold_btn_accept">Please, I\'ll do anything you want!</string>
-    <string name="toast_reject_1">I can\'t believe this...</string>
-    <string name="toast_reject_2">Did you come here just to pick a fight with me?</string>
-    <string name="toast_reject_3">(Crying on my knees)</string>
-    <string name="toast_accept_thanks">Thank you for letting me take up your precious time!</string>
-    <string name="toast_accept_permanent">Alright, I won\'t bother you again. Enjoy!</string>
 
     <!-- Settings Dialog: Layout Section -->
     <string name="settings_title">Clock Settings</string>
@@ -104,17 +96,21 @@
     <string name="brightness_value">Brightness</string>
     <string name="pref_timeout_title">Screen Timeout</string>
     <string name="pref_timeout_desc">Screen will enter standby blackout to save power when timeout expires. Tap screen to wake.</string>
-    <string name="timeout_1m">1 minute</string>
-    <string name="timeout_3m">3 minutes</string>
-    <string name="timeout_10m">10 minutes</string>
-    <string name="timeout_30m">30 minutes</string>
-    <string name="timeout_1h">1 hour</string>
-    <string name="timeout_3h">3 hours</string>
-    <string name="timeout_never">Never (Keep screen on)</string>
+    <string name="timeout_1m">1 min</string>
+    <string name="timeout_3m">3 min</string>
+    <string name="timeout_10m">10 min</string>
+    <string name="timeout_30m">30 min</string>
+    <string name="timeout_1h">1 hr</string>
+    <string name="timeout_3h">3 hrs</string>
+    <string name="timeout_never">Unlimited</string>
+    <string name="timeout_infinite_short">Unlimited</string>
+    <string name="timeout_format_minutes">%1$d min</string>
+    <string name="timeout_format_hours">%1$d hr</string>
+    <string name="timeout_format_hours_minutes">%1$d hr %2$d min</string>
 
-    <!-- Settings Dialog: Gesture Guide Shortcut -->
-    <string name="pref_tutorial_title">Gesture Guide</string>
-    <string name="pref_tutorial_desc">View clock gesture controls &amp; shortcuts</string>
+    <!-- Settings Dialog: Quick Start Guide Shortcut -->
+    <string name="pref_tutorial_title">Quick Start &amp; Gesture Guide</string>
+    <string name="pref_tutorial_desc">View gesture controls, widget tips &amp; device notes</string>
 
     <!-- Smart Suggestion: Switch to Split Layout Dialog -->
     <string name="layout_switch_dialog_title">Switch to Split Layout?</string>
@@ -123,18 +119,17 @@
     <string name="layout_switch_opt_left">Yes (Left Large)</string>
     <string name="layout_switch_opt_right">Yes (Right Large)</string>
 
-    <!-- Update Check -->
-    <string name="toast_update_available">New version available (%1$s)! Check the bottom of Settings to update.</string>
-    <string name="toast_update_failed">Failed to check for updates. Please check your network connection.</string>
-    <string name="toast_update_latest">Already up to date (%1$s)</string>
-
+    <!-- Author & Version Info -->
     <string name="settings_version_title">Version Info</string>
     <string name="settings_version_current">Current Version: v%1$s (Build %2$s)</string>
-    <string name="settings_btn_check_update">Check for Updates</string>
-    <string name="settings_btn_checking_update">Checking...</string>
-    <string name="settings_update_available_title">New version available: %1$s</string>
-    <string name="settings_update_available_desc">A new release is available on GitHub. It is recommended to update now.</string>
-    <string name="settings_btn_go_to_github_releases">Download from GitHub Releases</string>
+    <string name="settings_author_title">Author &amp; Config</string>
+    <string name="settings_author_placeholder">Not configured yet</string>
+
+    <!-- Widget Editor -->
+    <string name="widget_editor_title">Widget Editor</string>
+    <string name="widget_editor_save">Apply to Home Screen</string>
+    <string name="widget_editor_lock_on">Locked (Tap disabled on home screen)</string>
+    <string name="widget_editor_lock_off">Unlocked (Tap widget to edit)</string>
 
     <string name="legacy_android_dialog_title">Legacy Android Compatibility Notice</string>
     <string name="legacy_android_dialog_desc">Your device is running Android 12 or earlier. Some features that rely on newer system APIs will be unavailable or limited:\n\n• Foldable Sensing: Hinge angle and auto cover-screen switching require Android 11+. Standard display mode will be used.\n• Burn-in Pixel Grid Protection: RuntimeShader requires Android 13 or later.\n• Cutout Black Bar Toggle: Display cutout insets require Android 9.0 or later.\n• Weather Location: Older versions rely on cached system location. Open a Maps app once if weather fails to update.</string>
