@@ -97,6 +97,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -4260,6 +4261,8 @@ fun DigitalClockFace(
         mutableIntStateOf(prefs.getInt("pref_digital_style_idx", 0).coerceIn(0, availableStyles.size - 1))
     }
     val currentStyleIndex = (overrideStyleIndex ?: internalStyleIndex).coerceIn(0, availableStyles.size - 1)
+    val latestStyleIndex by rememberUpdatedState(currentStyleIndex)
+    val latestOnStyleIndexChange by rememberUpdatedState(onStyleIndexChange)
     val currentStyle = availableStyles[currentStyleIndex % availableStyles.size]
 
     var showSeconds by remember(allowSecondsToggle) {
@@ -4343,9 +4346,9 @@ fun DigitalClockFace(
                         if (!isUiLocked && !movedTooMuch && elapsed in 30L..450L) {
                             when (maxPointers) {
                                 2 -> {
-                                    val nextIdx = (currentStyleIndex + 1) % availableStyles.size
-                                    if (onStyleIndexChange != null) {
-                                        onStyleIndexChange(nextIdx)
+                                    val nextIdx = (latestStyleIndex + 1) % availableStyles.size
+                                    if (latestOnStyleIndexChange != null) {
+                                        latestOnStyleIndexChange?.invoke(nextIdx)
                                     } else {
                                         internalStyleIndex = nextIdx
                                         prefs.edit().putInt("pref_digital_style_idx", nextIdx).apply()
@@ -4497,6 +4500,8 @@ fun AnalogClockFace(
         mutableIntStateOf(prefs.getInt("pref_analog_style_idx", 0).coerceIn(0, analogCount - 1))
     }
     val analogStyleIndex = (overrideStyleIndex ?: internalAnalogIndex).coerceIn(0, analogCount - 1)
+    val latestAnalogStyleIndex by rememberUpdatedState(analogStyleIndex)
+    val latestOnAnalogStyleChange by rememberUpdatedState(onStyleIndexChange)
 
     var showSeconds by remember(allowSecondsToggle) {
         mutableStateOf(
@@ -4597,9 +4602,9 @@ fun AnalogClockFace(
                         if (!isUiLocked && !movedTooMuch && elapsed in 30L..450L) {
                             when (maxPointers) {
                                 2 -> {
-                                    val nextIdx = (analogStyleIndex + 1) % analogCount
-                                    if (onStyleIndexChange != null) {
-                                        onStyleIndexChange(nextIdx)
+                                    val nextIdx = (latestAnalogStyleIndex + 1) % analogCount
+                                    if (latestOnAnalogStyleChange != null) {
+                                        latestOnAnalogStyleChange?.invoke(nextIdx)
                                     } else {
                                         internalAnalogIndex = nextIdx
                                         prefs.edit().putInt("pref_analog_style_idx", nextIdx).apply()
@@ -5282,6 +5287,8 @@ fun FlipClockFace(
         mutableIntStateOf(prefs.getInt("pref_flip_style_idx", 0).coerceIn(0, availableStyles.size - 1))
     }
     val currentStyleIndex = (overrideStyleIndex ?: internalStyleIndex).coerceIn(0, availableStyles.size - 1)
+    val latestFlipStyleIndex by rememberUpdatedState(currentStyleIndex)
+    val latestOnFlipStyleChange by rememberUpdatedState(onStyleIndexChange)
     val currentStyle = availableStyles[currentStyleIndex % availableStyles.size]
 
     var showSeconds by remember(allowSecondsToggle) {
@@ -5362,9 +5369,9 @@ fun FlipClockFace(
                         if (!isUiLocked && !movedTooMuch && elapsed in 30L..450L) {
                             when (maxPointers) {
                                 2 -> {
-                                    val nextIdx = (currentStyleIndex + 1) % availableStyles.size
-                                    if (onStyleIndexChange != null) {
-                                        onStyleIndexChange(nextIdx)
+                                    val nextIdx = (latestFlipStyleIndex + 1) % availableStyles.size
+                                    if (latestOnFlipStyleChange != null) {
+                                        latestOnFlipStyleChange?.invoke(nextIdx)
                                     } else {
                                         internalStyleIndex = nextIdx
                                         prefs.edit().putInt("pref_flip_style_idx", nextIdx).apply()

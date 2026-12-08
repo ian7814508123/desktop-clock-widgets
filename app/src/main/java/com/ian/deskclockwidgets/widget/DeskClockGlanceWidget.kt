@@ -360,27 +360,28 @@ class DeskClockGlanceWidget : GlanceAppWidget() {
         )
 
         val category = ClockCategory.fromPageIndex(config.clockCategoryPage)
-        val isLightAnalog = !config.useDynamicTheme && category == ClockCategory.ANALOG && (config.analogStyleIdx % 3 == 0)
+        val isLightAnalog = !config.useDynamicTheme &&
+                config.customBgColorArgb == com.ian.deskclockwidgets.data.WIDGET_COLOR_DEFAULT &&
+                category == ClockCategory.ANALOG &&
+                (config.analogStyleIdx % 3 == 0)
         val bgAlpha = config.backgroundOpacity.coerceIn(0, 100) / 100f
         val dynamicPalette = if (config.useDynamicTheme) resolveWidgetDynamicPalette(ctx) else null
         val basePaneBg = when {
             dynamicPalette != null -> dynamicPalette.clockSurface
+            config.customBgColorArgb != com.ian.deskclockwidgets.data.WIDGET_COLOR_DEFAULT -> Color(config.customBgColorArgb)
             category == ClockCategory.ANALOG -> ClockFaceRegistry.getFace(ClockCategory.ANALOG, config.analogStyleIdx).backgroundColor
             else -> Color.Black
         }
         val paneBg = basePaneBg.copy(alpha = bgAlpha)
-        val dateTextColor = when {
-            dynamicPalette != null -> dynamicPalette.accent
-            isLightAnalog && bgAlpha >= 0.45f -> Color(0xFF181818)
-            else -> Color(0xFFE0E0EA)
-        }
-        val batteryTextColor = when {
-            dynamicPalette != null -> dynamicPalette.accent
-            isLightAnalog && bgAlpha >= 0.45f -> Color(0xFF1E5631)
-            else -> Color(0xFF9BE3A8)
+        val dateTextColorArgb = when {
+            config.dateTextColorArgb != com.ian.deskclockwidgets.data.WIDGET_COLOR_DEFAULT -> config.dateTextColorArgb
+            dynamicPalette != null -> dynamicPalette.accentArgb
+            isLightAnalog && bgAlpha >= 0.45f -> android.graphics.Color.parseColor("#181818")
+            else -> android.graphics.Color.parseColor("#E0E0EA")
         }
 
         val dateStr = SimpleDateFormat("EEEE, M月d日", Locale.getDefault()).format(Date())
+        val dateScale = config.dateScalePercent.coerceIn(80, 140) / 100f
 
         Box(
             modifier = modifier
@@ -391,7 +392,7 @@ class DeskClockGlanceWidget : GlanceAppWidget() {
             Image(
                 provider = ImageProvider(bitmap),
                 contentDescription = "Clock",
-                contentScale = if (isLightAnalog) ContentScale.FillBounds else ContentScale.Fit,
+                contentScale = if (isLightAnalog && config.clockScalePercent == 100) ContentScale.FillBounds else ContentScale.Fit,
                 modifier = GlanceModifier.fillMaxSize()
             )
 
@@ -400,7 +401,10 @@ class DeskClockGlanceWidget : GlanceAppWidget() {
                     level = batteryInfo.first,
                     isCharging = batteryInfo.second,
                     isLightBg = isLightAnalog && bgAlpha >= 0.45f,
-                    density = density
+                    density = density,
+                    overrideTextColorArgb = config.dateTextColorArgb,
+                    scalePercent = config.dateScalePercent,
+                    textShadowEnabled = config.textShadowEnabled
                 )
                 Box(
                     modifier = GlanceModifier
@@ -412,26 +416,30 @@ class DeskClockGlanceWidget : GlanceAppWidget() {
                         provider = ImageProvider(batBmp),
                         contentDescription = "Battery",
                         contentScale = ContentScale.Fit,
-                        modifier = GlanceModifier.height(16.dp)
+                        modifier = GlanceModifier.height((16f * dateScale).dp)
                     )
                 }
             }
 
             if (showDate) {
+                val dateBmp = ClockFaceBitmapRenderer.renderDateBadgeBitmap(
+                    dateText = dateStr,
+                    textColorArgb = dateTextColorArgb,
+                    scalePercent = config.dateScalePercent,
+                    textShadowEnabled = config.textShadowEnabled,
+                    density = density
+                )
                 Box(
                     modifier = GlanceModifier
                         .fillMaxSize()
-                        .padding(start = 10.dp, bottom = 6.dp),
+                        .padding(start = 8.dp, bottom = 5.dp),
                     contentAlignment = Alignment.BottomStart
                 ) {
-                    Text(
-                        text = dateStr,
-                        style = TextStyle(
-                            color = ColorProvider(dateTextColor),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        maxLines = 1
+                    Image(
+                        provider = ImageProvider(dateBmp),
+                        contentDescription = dateStr,
+                        contentScale = ContentScale.Fit,
+                        modifier = GlanceModifier.height((18f * dateScale).dp)
                     )
                 }
             }
@@ -469,12 +477,18 @@ class DeskClockGlanceWidget : GlanceAppWidget() {
                 widthPx = bmpW,
                 heightPx = bmpH,
                 compact = compact,
-                accentColorInt = dynamicPalette?.accentArgb ?: android.graphics.Color.parseColor("#81C7D4")
+                accentColorInt = dynamicPalette?.accentArgb ?: android.graphics.Color.parseColor("#81C7D4"),
+                config = config
             )
         }
 
         val bgAlpha = config.backgroundOpacity.coerceIn(0, 100) / 100f
-        val sideBg = (dynamicPalette?.sideSurface ?: Color.Black).copy(alpha = bgAlpha)
+        val baseSideBg = when {
+            dynamicPalette != null -> dynamicPalette.sideSurface
+            config.customBgColorArgb != com.ian.deskclockwidgets.data.WIDGET_COLOR_DEFAULT -> Color(config.customBgColorArgb)
+            else -> Color.Black
+        }
+        val sideBg = baseSideBg.copy(alpha = bgAlpha)
         Box(
             modifier = modifier
                 .background(ColorProvider(sideBg))

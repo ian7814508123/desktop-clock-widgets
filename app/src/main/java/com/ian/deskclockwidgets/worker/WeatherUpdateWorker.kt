@@ -62,8 +62,9 @@ class WeatherUpdateWorker(
         return try {
             val repository = WeatherRepository(context)
             val weatherInfo = repository.getWeatherData()
+            DeskClockGlanceWidget().updateAll(context)
+            com.ian.deskclockwidgets.widget.WidgetClockScheduler.rescheduleIfActive(context)
             if (weatherInfo != null) {
-                DeskClockGlanceWidget().updateAll(context)
                 Log.d("WeatherUpdateWorker", "Weather updated: ${weatherInfo.cityName}, ${weatherInfo.currentTempC}°C")
             }
             Result.success()

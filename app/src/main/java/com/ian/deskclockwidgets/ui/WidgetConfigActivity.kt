@@ -131,6 +131,7 @@ class WidgetConfigActivity : ComponentActivity() {
                             scope.launch {
                                 prefsRepo.saveConfig(appWidgetId, config)
                                 WeatherUpdateWorker.schedulePeriodic(this@WidgetConfigActivity)
+                                com.ian.deskclockwidgets.widget.WidgetClockScheduler.scheduleNextMinute(this@WidgetConfigActivity)
                                 if (config.showWeather) {
                                     WeatherUpdateWorker.enqueueOneTime(this@WidgetConfigActivity)
                                 }
@@ -173,6 +174,8 @@ private fun WidgetGestureEditorScreen(
 
     var config by remember { mutableStateOf<WidgetInstanceConfig?>(null) }
     var isSettingsOpen by remember { mutableStateOf(false) }
+    var editorMode by remember { mutableStateOf(WidgetEditorMode.STYLE_SWITCH) }
+    var selectedTarget by remember { mutableStateOf(WidgetEditTarget.GLOBAL) }
 
     // 依據桌面實際尺寸（直向取 MIN_WIDTH × MAX_HEIGHT，橫向取 MAX_WIDTH × MIN_HEIGHT）精準偵測比例與尺寸層級
     val isDeviceLandscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
@@ -215,6 +218,8 @@ private fun WidgetGestureEditorScreen(
     val batteryState = rememberBatteryState()
     var previewWeather by remember { mutableStateOf<WeatherInfo?>(null) }
     var previewEvents by remember { mutableStateOf<List<UpcomingCalendarEvent>>(emptyList()) }
+    var previewDataWeather by remember { mutableStateOf<com.ian.deskclockwidgets.data.WeatherInfo?>(null) }
+    var previewDataEvents by remember { mutableStateOf<List<com.ian.deskclockwidgets.data.UpcomingCalendarEvent>>(emptyList()) }
 
     val locationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
@@ -227,6 +232,7 @@ private fun WidgetGestureEditorScreen(
                 val repo = WeatherRepository(context)
                 val info = repo.getWeatherData()
                 if (info != null) {
+                    previewDataWeather = info
                     previewWeather = WeatherInfo(
                         cityName = info.cityName,
                         currentTempC = info.currentTempC,
@@ -245,7 +251,9 @@ private fun WidgetGestureEditorScreen(
     ) { granted ->
         config = config?.copy(showCalendar = granted)
         if (granted) {
-            previewEvents = CalendarRepository(context).fetchUpcomingEvents(3).map {
+            val fetched = CalendarRepository(context).fetchUpcomingEvents(3)
+            previewDataEvents = fetched
+            previewEvents = fetched.map {
                 UpcomingCalendarEvent(it.title, it.timeLabel)
             }
         }
@@ -257,6 +265,7 @@ private fun WidgetGestureEditorScreen(
 
         val cached = WeatherRepository(context).getCachedWeather()
         if (cached != null) {
+            previewDataWeather = cached
             previewWeather = WeatherInfo(
                 cityName = cached.cityName,
                 currentTempC = cached.currentTempC,
@@ -267,7 +276,9 @@ private fun WidgetGestureEditorScreen(
             )
         }
         if (loaded.showCalendar) {
-            previewEvents = CalendarRepository(context).fetchUpcomingEvents(3).map {
+            val fetched = CalendarRepository(context).fetchUpcomingEvents(3)
+            previewDataEvents = fetched
+            previewEvents = fetched.map {
                 UpcomingCalendarEvent(it.title, it.timeLabel)
             }
         }
@@ -365,10 +376,36 @@ private fun WidgetGestureEditorScreen(
             }
         }
 
-        // 中央即時互動預覽框（含模擬桌布底圖，可即時預覽 0~100% 背景透明度與 M3 動態主題色）
+        // 中央即時互動預覽框（支援顯式切換「樣式切換」vs「外觀調整」）
         val previewAlpha = current.backgroundOpacity.coerceIn(0, 100) / 100f
         val dynamicPalette = remember(context, current.useDynamicTheme) {
             if (current.useDynamicTheme) resolveWidgetDynamicPalette(context) else null
+        }
+        val customBgColor = remember(current.useDynamicTheme, current.customBgColorArgb) {
+            if (!current.useDynamicTheme && current.customBgColorArgb != com.ian.deskclockwidgets.data.WIDGET_COLOR_DEFAULT) {
+                Color(current.customBgColorArgb)
+            } else null
+        }
+        val effectiveClockBgOverride = dynamicPalette?.clockSurface ?: customBgColor
+        val effectiveSideBgOverride = dynamicPalette?.sideSurface ?: customBgColor
+
+        val availableTargets = remember(isSmallPreview, previewTier, current.smallWidgetContent, current.layoutMode, current.showCornerDate, current.showBattery) {
+            buildList {
+                add(WidgetEditTarget.GLOBAL)
+                val hasClock = !(isSmallPreview && current.smallWidgetContent == SmallWidgetContent.SIDE_WIDGET)
+                val hasSide = (isSmallPreview && current.smallWidgetContent == SmallWidgetContent.SIDE_WIDGET) ||
+                        (!isSmallPreview && current.layoutMode != ClockLayoutMode.SINGLE)
+                val isCompact = previewTier == "2x1" || previewTier == "4x1"
+                val hasDateOrBattery = hasClock && ((current.showCornerDate && !isCompact) || (current.showBattery && previewTier != "2x1"))
+                if (hasClock) add(WidgetEditTarget.CLOCK)
+                if (hasDateOrBattery) add(WidgetEditTarget.DATE)
+                if (hasSide) add(WidgetEditTarget.SIDE_WIDGET)
+            }
+        }
+        LaunchedEffect(availableTargets) {
+            if (selectedTarget !in availableTargets) {
+                selectedTarget = WidgetEditTarget.GLOBAL
+            }
         }
 
         Column(
@@ -378,6 +415,22 @@ private fun WidgetGestureEditorScreen(
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            // 顯式模式切換（僅 Widget 編輯器使用，主 APP 不改）
+            WidgetEditorModeToggle(
+                mode = editorMode,
+                onModeChange = { newMode ->
+                    editorMode = newMode
+                    if (newMode == WidgetEditorMode.APPEARANCE_EDIT && selectedTarget == WidgetEditTarget.GLOBAL) {
+                        selectedTarget = if (WidgetEditTarget.CLOCK in availableTargets) {
+                            WidgetEditTarget.CLOCK
+                        } else {
+                            WidgetEditTarget.GLOBAL
+                        }
+                    }
+                },
+                modifier = Modifier.padding(bottom = 10.dp)
+            )
+
             // 僅當偵測為 2x2 或 2x1 小尺寸時，直接在預覽上方顯示「純時鐘 / 純小工具」二選一切換
             if (isSmallPreview) {
                 Row(
@@ -456,152 +509,166 @@ private fun WidgetGestureEditorScreen(
                         .fillMaxSize()
                         .padding(4.dp)
                 ) {
-                    when {
-                        // 小尺寸（2x2 / 2x1）且選擇「純小工具」：直接預覽側邊小工具（上下滑切換日曆／天氣）
-                        isSmallPreview && current.smallWidgetContent == SmallWidgetContent.SIDE_WIDGET -> {
-                            SideWidgetPager(
-                                state = sidePagerState,
-                                weatherEnabled = current.showWeather,
-                                weatherInfo = previewWeather,
-                                isFahrenheit = current.isFahrenheit,
-                                is24Hour = current.is24Hour,
-                                isUiLocked = false,
-                                calendarEvents = if (current.showCalendar) previewEvents else emptyList(),
-                                backgroundAlpha = previewAlpha,
-                                overrideBackgroundColor = dynamicPalette?.sideSurface,
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .clip(RoundedCornerShape(20.dp))
-                            )
-                        }
-                        // 小尺寸（2x2 / 2x1）且選擇「純時鐘」，或大尺寸「單區塊」
-                        isSmallPreview || current.layoutMode == ClockLayoutMode.SINGLE -> {
-                            MainClockSection(
-                                state = mainPagerState,
-                                foldState = "",
-                                is24Hour = current.is24Hour,
-                                showCornerDate = current.showCornerDate && previewTier != "2x1" && previewTier != "4x1",
-                                showHingeAngle = false,
-                                showBattery = current.showBattery && previewTier != "2x1",
-                                batteryState = batteryState,
-                                isUiLocked = false,
-                                allowSecondsToggle = false,
-                                digitalStyleOverride = current.digitalStyleIdx,
-                                onDigitalStyleChange = { config = current.copy(digitalStyleIdx = it) },
-                                analogStyleOverride = current.analogStyleIdx,
-                                onAnalogStyleChange = { config = current.copy(analogStyleIdx = it) },
-                                flipStyleOverride = current.flipStyleIdx,
-                                onFlipStyleChange = { config = current.copy(flipStyleIdx = it) },
-                                backgroundAlpha = previewAlpha,
-                                overrideBackgroundColor = dynamicPalette?.clockSurface,
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .clip(RoundedCornerShape(20.dp))
-                            )
-                        }
-                        current.layoutMode == ClockLayoutMode.DUAL_LEFT_LARGE -> {
-                            Row(
-                                modifier = Modifier.fillMaxSize(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Box(
+                    if (editorMode == WidgetEditorMode.APPEARANCE_EDIT) {
+                        WidgetAppearancePreview(
+                            config = current,
+                            isSmallPreview = isSmallPreview,
+                            previewTier = previewTier,
+                            batteryState = batteryState,
+                            weatherData = if (current.showWeather) previewDataWeather else null,
+                            calendarEvents = if (current.showCalendar) previewDataEvents else emptyList(),
+                            dynamicPalette = dynamicPalette,
+                            selectedTarget = selectedTarget,
+                            onSelectTarget = { selectedTarget = it }
+                        )
+                    } else {
+                        when {
+                            // 小尺寸（2x2 / 2x1）且選擇「純小工具」：直接預覽側邊小工具（上下滑切換日曆／天氣）
+                            isSmallPreview && current.smallWidgetContent == SmallWidgetContent.SIDE_WIDGET -> {
+                                SideWidgetPager(
+                                    state = sidePagerState,
+                                    weatherEnabled = current.showWeather,
+                                    weatherInfo = previewWeather,
+                                    isFahrenheit = current.isFahrenheit,
+                                    is24Hour = current.is24Hour,
+                                    isUiLocked = false,
+                                    calendarEvents = if (current.showCalendar) previewEvents else emptyList(),
+                                    backgroundAlpha = previewAlpha,
+                                    overrideBackgroundColor = effectiveSideBgOverride,
                                     modifier = Modifier
-                                        .fillMaxHeight()
-                                        .weight(0.70f)
-                                        .clip(RoundedCornerShape(18.dp))
-                                ) {
-                                    MainClockSection(
-                                        state = mainPagerState,
-                                        foldState = "",
-                                        is24Hour = current.is24Hour,
-                                        showCornerDate = current.showCornerDate && previewTier != "4x1",
-                                        showHingeAngle = false,
-                                        showBattery = current.showBattery,
-                                        batteryState = batteryState,
-                                        isUiLocked = false,
-                                        allowSecondsToggle = false,
-                                        digitalStyleOverride = current.digitalStyleIdx,
-                                        onDigitalStyleChange = { config = current.copy(digitalStyleIdx = it) },
-                                        analogStyleOverride = current.analogStyleIdx,
-                                        onAnalogStyleChange = { config = current.copy(analogStyleIdx = it) },
-                                        flipStyleOverride = current.flipStyleIdx,
-                                        onFlipStyleChange = { config = current.copy(flipStyleIdx = it) },
-                                        backgroundAlpha = previewAlpha,
-                                        overrideBackgroundColor = dynamicPalette?.clockSurface,
-                                        modifier = Modifier.fillMaxSize()
-                                    )
-                                }
-                                Box(
+                                        .fillMaxSize()
+                                        .clip(RoundedCornerShape(20.dp))
+                                )
+                            }
+                            // 小尺寸（2x2 / 2x1）且選擇「純時鐘」，或大尺寸「單區塊」
+                            isSmallPreview || current.layoutMode == ClockLayoutMode.SINGLE -> {
+                                MainClockSection(
+                                    state = mainPagerState,
+                                    foldState = "",
+                                    is24Hour = current.is24Hour,
+                                    showCornerDate = current.showCornerDate && previewTier != "2x1" && previewTier != "4x1",
+                                    showHingeAngle = false,
+                                    showBattery = current.showBattery && previewTier != "2x1",
+                                    batteryState = batteryState,
+                                    isUiLocked = false,
+                                    allowSecondsToggle = false,
+                                    digitalStyleOverride = current.digitalStyleIdx,
+                                    onDigitalStyleChange = { config = config?.copy(digitalStyleIdx = it) },
+                                    analogStyleOverride = current.analogStyleIdx,
+                                    onAnalogStyleChange = { config = config?.copy(analogStyleIdx = it) },
+                                    flipStyleOverride = current.flipStyleIdx,
+                                    onFlipStyleChange = { config = config?.copy(flipStyleIdx = it) },
+                                    backgroundAlpha = previewAlpha,
+                                    overrideBackgroundColor = effectiveClockBgOverride,
                                     modifier = Modifier
-                                        .fillMaxHeight()
-                                        .weight(0.30f)
-                                        .clip(RoundedCornerShape(18.dp))
+                                        .fillMaxSize()
+                                        .clip(RoundedCornerShape(20.dp))
+                                )
+                            }
+                            current.layoutMode == ClockLayoutMode.DUAL_LEFT_LARGE -> {
+                                Row(
+                                    modifier = Modifier.fillMaxSize(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    SideWidgetPager(
-                                        state = sidePagerState,
-                                        weatherEnabled = current.showWeather,
-                                        weatherInfo = previewWeather,
-                                        isFahrenheit = current.isFahrenheit,
-                                        is24Hour = current.is24Hour,
-                                        isUiLocked = false,
-                                        calendarEvents = if (current.showCalendar) previewEvents else emptyList(),
-                                        backgroundAlpha = previewAlpha,
-                                        overrideBackgroundColor = dynamicPalette?.sideSurface,
-                                        modifier = Modifier.fillMaxSize()
-                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxHeight()
+                                            .weight(0.70f)
+                                            .clip(RoundedCornerShape(18.dp))
+                                    ) {
+                                        MainClockSection(
+                                            state = mainPagerState,
+                                            foldState = "",
+                                            is24Hour = current.is24Hour,
+                                            showCornerDate = current.showCornerDate && previewTier != "4x1",
+                                            showHingeAngle = false,
+                                            showBattery = current.showBattery,
+                                            batteryState = batteryState,
+                                            isUiLocked = false,
+                                            allowSecondsToggle = false,
+                                            digitalStyleOverride = current.digitalStyleIdx,
+                                            onDigitalStyleChange = { config = config?.copy(digitalStyleIdx = it) },
+                                            analogStyleOverride = current.analogStyleIdx,
+                                            onAnalogStyleChange = { config = config?.copy(analogStyleIdx = it) },
+                                            flipStyleOverride = current.flipStyleIdx,
+                                            onFlipStyleChange = { config = config?.copy(flipStyleIdx = it) },
+                                            backgroundAlpha = previewAlpha,
+                                            overrideBackgroundColor = effectiveClockBgOverride,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxHeight()
+                                            .weight(0.30f)
+                                            .clip(RoundedCornerShape(18.dp))
+                                    ) {
+                                        SideWidgetPager(
+                                            state = sidePagerState,
+                                            weatherEnabled = current.showWeather,
+                                            weatherInfo = previewWeather,
+                                            isFahrenheit = current.isFahrenheit,
+                                            is24Hour = current.is24Hour,
+                                            isUiLocked = false,
+                                            calendarEvents = if (current.showCalendar) previewEvents else emptyList(),
+                                            backgroundAlpha = previewAlpha,
+                                            overrideBackgroundColor = effectiveSideBgOverride,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    }
                                 }
                             }
-                        }
-                        else -> {
-                            Row(
-                                modifier = Modifier.fillMaxSize(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxHeight()
-                                        .weight(0.30f)
-                                        .clip(RoundedCornerShape(18.dp))
+                            else -> {
+                                Row(
+                                    modifier = Modifier.fillMaxSize(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    SideWidgetPager(
-                                        state = sidePagerState,
-                                        weatherEnabled = current.showWeather,
-                                        weatherInfo = previewWeather,
-                                        isFahrenheit = current.isFahrenheit,
-                                        is24Hour = current.is24Hour,
-                                        isUiLocked = false,
-                                        calendarEvents = if (current.showCalendar) previewEvents else emptyList(),
-                                        backgroundAlpha = previewAlpha,
-                                        overrideBackgroundColor = dynamicPalette?.sideSurface,
-                                        modifier = Modifier.fillMaxSize()
-                                    )
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxHeight()
-                                        .weight(0.70f)
-                                        .clip(RoundedCornerShape(18.dp))
-                                ) {
-                                    MainClockSection(
-                                        state = mainPagerState,
-                                        foldState = "",
-                                        is24Hour = current.is24Hour,
-                                        showCornerDate = current.showCornerDate && previewTier != "4x1",
-                                        showHingeAngle = false,
-                                        showBattery = current.showBattery,
-                                        batteryState = batteryState,
-                                        isUiLocked = false,
-                                        allowSecondsToggle = false,
-                                        digitalStyleOverride = current.digitalStyleIdx,
-                                        onDigitalStyleChange = { config = current.copy(digitalStyleIdx = it) },
-                                        analogStyleOverride = current.analogStyleIdx,
-                                        onAnalogStyleChange = { config = current.copy(analogStyleIdx = it) },
-                                        flipStyleOverride = current.flipStyleIdx,
-                                        onFlipStyleChange = { config = current.copy(flipStyleIdx = it) },
-                                        backgroundAlpha = previewAlpha,
-                                        overrideBackgroundColor = dynamicPalette?.clockSurface,
-                                        modifier = Modifier.fillMaxSize()
-                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxHeight()
+                                            .weight(0.30f)
+                                            .clip(RoundedCornerShape(18.dp))
+                                    ) {
+                                        SideWidgetPager(
+                                            state = sidePagerState,
+                                            weatherEnabled = current.showWeather,
+                                            weatherInfo = previewWeather,
+                                            isFahrenheit = current.isFahrenheit,
+                                            is24Hour = current.is24Hour,
+                                            isUiLocked = false,
+                                            calendarEvents = if (current.showCalendar) previewEvents else emptyList(),
+                                            backgroundAlpha = previewAlpha,
+                                            overrideBackgroundColor = effectiveSideBgOverride,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxHeight()
+                                            .weight(0.70f)
+                                            .clip(RoundedCornerShape(18.dp))
+                                    ) {
+                                        MainClockSection(
+                                            state = mainPagerState,
+                                            foldState = "",
+                                            is24Hour = current.is24Hour,
+                                            showCornerDate = current.showCornerDate && previewTier != "4x1",
+                                            showHingeAngle = false,
+                                            showBattery = current.showBattery,
+                                            batteryState = batteryState,
+                                            isUiLocked = false,
+                                            allowSecondsToggle = false,
+                                            digitalStyleOverride = current.digitalStyleIdx,
+                                            onDigitalStyleChange = { config = config?.copy(digitalStyleIdx = it) },
+                                            analogStyleOverride = current.analogStyleIdx,
+                                            onAnalogStyleChange = { config = config?.copy(analogStyleIdx = it) },
+                                            flipStyleOverride = current.flipStyleIdx,
+                                            onFlipStyleChange = { config = config?.copy(flipStyleIdx = it) },
+                                            backgroundAlpha = previewAlpha,
+                                            overrideBackgroundColor = effectiveClockBgOverride,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -609,85 +676,35 @@ private fun WidgetGestureEditorScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
-            Text(
-                text = "${stringResource(R.string.tutorial_swipe_title)}：${stringResource(R.string.tutorial_swipe_desc)}  •  ${stringResource(R.string.tutorial_two_finger_tap_title)}：${stringResource(R.string.tutorial_two_finger_tap_desc)}",
-                color = Color(0xFF9A9AA6),
-                fontSize = 12.sp
+            if (editorMode == WidgetEditorMode.STYLE_SWITCH) {
+                Text(
+                    text = "${stringResource(R.string.tutorial_swipe_title)}：${stringResource(R.string.tutorial_swipe_desc)}  •  ${stringResource(R.string.tutorial_two_finger_tap_title)}：${stringResource(R.string.tutorial_two_finger_tap_desc)}",
+                    color = Color(0xFF9A9AA6),
+                    fontSize = 11.5.sp
+                )
+            } else {
+                WidgetTargetSelectorRow(
+                    availableTargets = availableTargets,
+                    selectedTarget = selectedTarget,
+                    onSelectTarget = { selectedTarget = it }
+                )
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // 依目前模式與選中元件動態展開可自訂外觀面板
+            WidgetAppearanceInspectorPanel(
+                config = current,
+                selectedTarget = if (editorMode == WidgetEditorMode.STYLE_SWITCH) {
+                    WidgetEditTarget.GLOBAL
+                } else {
+                    selectedTarget
+                },
+                onConfigChange = { config = it },
+                modifier = Modifier.weight(1f, fill = false)
             )
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            // 外觀快速調整卡片（背景不透明度 0% ~ 100% + Material 3 動態主題色）
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = Color(0xFF1A1A22),
-                border = BorderStroke(1.dp, Color(0xFF2E2E38)),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "背景透明度",
-                            color = Color.White,
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            text = "${current.backgroundOpacity}%",
-                            color = Color(0xFF81C7D4),
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                    Slider(
-                        value = current.backgroundOpacity.toFloat(),
-                        onValueChange = { v ->
-                            config = current.copy(backgroundOpacity = v.toInt().coerceIn(0, 100))
-                        },
-                        valueRange = 0f..100f,
-                        colors = SliderDefaults.colors(
-                            thumbColor = Color(0xFF81C7D4),
-                            activeTrackColor = Color(0xFF81C7D4),
-                            inactiveTrackColor = Color(0xFF3A3A46)
-                        )
-                    )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { config = current.copy(useDynamicTheme = !current.useDynamicTheme) }
-                            .padding(top = 2.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Material 3 動態主題色",
-                                color = Color.White,
-                                fontSize = 13.5.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Text(
-                                text = "跟隨手機桌布系統主題配色 (Android 12+)",
-                                color = Color(0xFF9A9AA6),
-                                fontSize = 11.5.sp
-                            )
-                        }
-                        Switch(
-                            checked = current.useDynamicTheme,
-                            onCheckedChange = { config = current.copy(useDynamicTheme = it) }
-                        )
-                    }
-                }
-            }
         }
 
         // 底部確認與取消按鈕

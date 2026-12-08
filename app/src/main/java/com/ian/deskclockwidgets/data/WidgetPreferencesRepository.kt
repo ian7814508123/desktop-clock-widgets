@@ -22,6 +22,11 @@ enum class SmallWidgetContent {
 }
 
 /**
+ * 代表「使用樣式預設色」的哨兵值（不透明 ARGB 色碼皆為非 0 值）
+ */
+const val WIDGET_COLOR_DEFAULT: Int = 0
+
+/**
  * 單一桌面小工具實例（依 appWidgetId 獨立儲存）的完整設定。
  * 與主 APP 全螢幕設定完全隔離，互不影響。
  */
@@ -41,7 +46,19 @@ data class WidgetInstanceConfig(
     val showCornerDate: Boolean = true,
     val isLocked: Boolean = false,    // 鎖定後桌面直接點擊不開啟編輯器
     val backgroundOpacity: Int = 100, // 背景不透明度 0~100%（前景時鐘與文字維持清晰）
-    val useDynamicTheme: Boolean = false // 是否套用 Material 3 手機動態主題色
+    val useDynamicTheme: Boolean = false, // 是否套用 Material 3 手機動態主題色
+    // --- 自訂外觀設定（0 表示使用款式預設值） ---
+    val customBgColorArgb: Int = WIDGET_COLOR_DEFAULT,       // 自訂底板背景色
+    val textShadowEnabled: Boolean = false,                  // 全域文字／圖形對比陰影（淺色桌布防看不清）
+    val clockPrimaryColorArgb: Int = WIDGET_COLOR_DEFAULT,   // 時鐘主色（數位字體／類比數字與時針／翻頁數字）
+    val clockSecondaryColorArgb: Int = WIDGET_COLOR_DEFAULT, // 時鐘輔色（數位AM/PM／類比刻度與分針／翻頁卡片底色）
+    val clockScalePercent: Int = 100,                        // 時鐘縮放倍率 70~120%
+    val dateTextColorArgb: Int = WIDGET_COLOR_DEFAULT,       // 角落日期與電量文字色
+    val dateScalePercent: Int = 100,                         // 角落日期與電量縮放 80~140%
+    val sideTextColorArgb: Int = WIDGET_COLOR_DEFAULT,       // 側邊小工具主要文字色
+    val sideAccentColorArgb: Int = WIDGET_COLOR_DEFAULT,     // 側邊小工具強調色（日曆標頭與今日圈）
+    val sideScalePercent: Int = 100,                         // 側邊小工具字體縮放 80~120%
+    val weatherMonochromeIcon: Boolean = false               // 天氣圖示單色模式（跟隨側邊文字色）
 )
 
 class WidgetPreferencesRepository(private val context: Context) {
@@ -62,6 +79,17 @@ class WidgetPreferencesRepository(private val context: Context) {
     private fun keyIsLocked(id: Int) = booleanPreferencesKey("w_${id}_is_locked")
     private fun keyBgOpacity(id: Int) = intPreferencesKey("w_${id}_bg_opacity")
     private fun keyDynamicTheme(id: Int) = booleanPreferencesKey("w_${id}_dynamic_theme")
+    private fun keyCustomBgColor(id: Int) = intPreferencesKey("w_${id}_custom_bg_color")
+    private fun keyTextShadow(id: Int) = booleanPreferencesKey("w_${id}_text_shadow")
+    private fun keyClockPrimaryColor(id: Int) = intPreferencesKey("w_${id}_clock_primary_color")
+    private fun keyClockSecondaryColor(id: Int) = intPreferencesKey("w_${id}_clock_secondary_color")
+    private fun keyClockScale(id: Int) = intPreferencesKey("w_${id}_clock_scale")
+    private fun keyDateTextColor(id: Int) = intPreferencesKey("w_${id}_date_text_color")
+    private fun keyDateScale(id: Int) = intPreferencesKey("w_${id}_date_scale")
+    private fun keySideTextColor(id: Int) = intPreferencesKey("w_${id}_side_text_color")
+    private fun keySideAccentColor(id: Int) = intPreferencesKey("w_${id}_side_accent_color")
+    private fun keySideScale(id: Int) = intPreferencesKey("w_${id}_side_scale")
+    private fun keyWeatherMonoIcon(id: Int) = booleanPreferencesKey("w_${id}_weather_mono_icon")
 
     fun configFlow(appWidgetId: Int): Flow<WidgetInstanceConfig> = context.dataStore.data.map { prefs ->
         val layoutStr = prefs[keyLayoutMode(appWidgetId)]
@@ -90,7 +118,18 @@ class WidgetPreferencesRepository(private val context: Context) {
             showCornerDate = prefs[keyShowCornerDate(appWidgetId)] ?: true,
             isLocked = prefs[keyIsLocked(appWidgetId)] ?: false,
             backgroundOpacity = (prefs[keyBgOpacity(appWidgetId)] ?: 100).coerceIn(0, 100),
-            useDynamicTheme = prefs[keyDynamicTheme(appWidgetId)] ?: false
+            useDynamicTheme = prefs[keyDynamicTheme(appWidgetId)] ?: false,
+            customBgColorArgb = prefs[keyCustomBgColor(appWidgetId)] ?: WIDGET_COLOR_DEFAULT,
+            textShadowEnabled = prefs[keyTextShadow(appWidgetId)] ?: false,
+            clockPrimaryColorArgb = prefs[keyClockPrimaryColor(appWidgetId)] ?: WIDGET_COLOR_DEFAULT,
+            clockSecondaryColorArgb = prefs[keyClockSecondaryColor(appWidgetId)] ?: WIDGET_COLOR_DEFAULT,
+            clockScalePercent = (prefs[keyClockScale(appWidgetId)] ?: 100).coerceIn(70, 120),
+            dateTextColorArgb = prefs[keyDateTextColor(appWidgetId)] ?: WIDGET_COLOR_DEFAULT,
+            dateScalePercent = (prefs[keyDateScale(appWidgetId)] ?: 100).coerceIn(80, 140),
+            sideTextColorArgb = prefs[keySideTextColor(appWidgetId)] ?: WIDGET_COLOR_DEFAULT,
+            sideAccentColorArgb = prefs[keySideAccentColor(appWidgetId)] ?: WIDGET_COLOR_DEFAULT,
+            sideScalePercent = (prefs[keySideScale(appWidgetId)] ?: 100).coerceIn(80, 120),
+            weatherMonochromeIcon = prefs[keyWeatherMonoIcon(appWidgetId)] ?: false
         )
     }
 
@@ -116,6 +155,17 @@ class WidgetPreferencesRepository(private val context: Context) {
             prefs[keyIsLocked(appWidgetId)] = config.isLocked
             prefs[keyBgOpacity(appWidgetId)] = config.backgroundOpacity.coerceIn(0, 100)
             prefs[keyDynamicTheme(appWidgetId)] = config.useDynamicTheme
+            prefs[keyCustomBgColor(appWidgetId)] = config.customBgColorArgb
+            prefs[keyTextShadow(appWidgetId)] = config.textShadowEnabled
+            prefs[keyClockPrimaryColor(appWidgetId)] = config.clockPrimaryColorArgb
+            prefs[keyClockSecondaryColor(appWidgetId)] = config.clockSecondaryColorArgb
+            prefs[keyClockScale(appWidgetId)] = config.clockScalePercent.coerceIn(70, 120)
+            prefs[keyDateTextColor(appWidgetId)] = config.dateTextColorArgb
+            prefs[keyDateScale(appWidgetId)] = config.dateScalePercent.coerceIn(80, 140)
+            prefs[keySideTextColor(appWidgetId)] = config.sideTextColorArgb
+            prefs[keySideAccentColor(appWidgetId)] = config.sideAccentColorArgb
+            prefs[keySideScale(appWidgetId)] = config.sideScalePercent.coerceIn(80, 120)
+            prefs[keyWeatherMonoIcon(appWidgetId)] = config.weatherMonochromeIcon
         }
     }
 
@@ -137,6 +187,17 @@ class WidgetPreferencesRepository(private val context: Context) {
             prefs.remove(keyIsLocked(appWidgetId))
             prefs.remove(keyBgOpacity(appWidgetId))
             prefs.remove(keyDynamicTheme(appWidgetId))
+            prefs.remove(keyCustomBgColor(appWidgetId))
+            prefs.remove(keyTextShadow(appWidgetId))
+            prefs.remove(keyClockPrimaryColor(appWidgetId))
+            prefs.remove(keyClockSecondaryColor(appWidgetId))
+            prefs.remove(keyClockScale(appWidgetId))
+            prefs.remove(keyDateTextColor(appWidgetId))
+            prefs.remove(keyDateScale(appWidgetId))
+            prefs.remove(keySideTextColor(appWidgetId))
+            prefs.remove(keySideAccentColor(appWidgetId))
+            prefs.remove(keySideScale(appWidgetId))
+            prefs.remove(keyWeatherMonoIcon(appWidgetId))
         }
     }
 }

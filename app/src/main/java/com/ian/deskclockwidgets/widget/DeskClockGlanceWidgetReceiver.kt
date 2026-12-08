@@ -1,7 +1,9 @@
 package com.ian.deskclockwidgets.widget
 
+import android.appwidget.AppWidgetManager
 import android.content.Context
 import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import com.ian.deskclockwidgets.data.WidgetPreferencesRepository
 import com.ian.deskclockwidgets.worker.WeatherUpdateWorker
@@ -16,6 +18,16 @@ open class DeskClockGlanceWidgetReceiver : GlanceAppWidgetReceiver() {
     override fun onEnabled(context: Context) {
         super.onEnabled(context)
         WeatherUpdateWorker.schedulePeriodic(context)
+        WidgetClockScheduler.scheduleNextMinute(context)
+    }
+
+    override fun onUpdate(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetIds: IntArray
+    ) {
+        super.onUpdate(context, appWidgetManager, appWidgetIds)
+        WidgetClockScheduler.scheduleNextMinute(context)
     }
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
@@ -25,12 +37,25 @@ open class DeskClockGlanceWidgetReceiver : GlanceAppWidgetReceiver() {
             appWidgetIds.forEach { widgetId ->
                 repo.deleteConfig(widgetId)
             }
+            WidgetClockScheduler.rescheduleIfActive(context)
         }
     }
 
     override fun onDisabled(context: Context) {
         super.onDisabled(context)
-        WeatherUpdateWorker.cancelPeriodic(context)
+        val appCtx = context.applicationContext
+        CoroutineScope(Dispatchers.IO).launch {
+            val remaining = try {
+                GlanceAppWidgetManager(appCtx)
+                    .getGlanceIds(DeskClockGlanceWidget::class.java)
+            } catch (_: Exception) {
+                emptyList()
+            }
+            if (remaining.isEmpty()) {
+                WeatherUpdateWorker.cancelPeriodic(appCtx)
+                WidgetClockScheduler.cancel(appCtx)
+            }
+        }
     }
 }
 
