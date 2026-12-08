@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -29,10 +30,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -256,25 +261,6 @@ private fun AppearanceClockPanePreview(
     }
     val paneBg = basePaneBg.copy(alpha = bgAlpha)
 
-    val clockBmp = remember(
-        config.clockCategoryPage,
-        config.digitalStyleIdx,
-        config.analogStyleIdx,
-        config.flipStyleIdx,
-        config.is24Hour,
-        config.clockPrimaryColorArgb,
-        config.clockSecondaryColorArgb,
-        config.clockScalePercent,
-        config.textShadowEnabled
-    ) {
-        ClockFaceBitmapRenderer.renderClockBitmap(
-            context = context,
-            config = config,
-            widthPx = 640,
-            heightPx = 420
-        )
-    }
-
     val dateTextColorArgb = when {
         config.dateTextColorArgb != WIDGET_COLOR_DEFAULT -> config.dateTextColorArgb
         dynamicPalette != null -> dynamicPalette.accentArgb
@@ -287,7 +273,7 @@ private fun AppearanceClockPanePreview(
     val clockSelected = selectedTarget == WidgetEditTarget.CLOCK
     val dateSelected = selectedTarget == WidgetEditTarget.DATE
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .background(paneBg)
             .border(
@@ -298,6 +284,33 @@ private fun AppearanceClockPanePreview(
             .clickable { onSelectTarget(WidgetEditTarget.CLOCK) },
         contentAlignment = Alignment.Center
     ) {
+        val bmpW = (maxWidth.value * density).roundToInt().coerceIn(220, 1000)
+        val bmpH = (maxHeight.value * density).roundToInt().coerceIn(100, 600)
+        val clockBmp = remember(
+            bmpW,
+            bmpH,
+            config.clockCategoryPage,
+            config.digitalStyleIdx,
+            config.analogStyleIdx,
+            config.flipStyleIdx,
+            config.is24Hour,
+            config.clockPrimaryColorArgb,
+            config.clockSecondaryColorArgb,
+            config.clockSlot1ColorArgb,
+            config.clockSlot2ColorArgb,
+            config.clockSlot3ColorArgb,
+            config.clockSlot4ColorArgb,
+            config.clockScalePercent,
+            config.textShadowEnabled
+        ) {
+            ClockFaceBitmapRenderer.renderClockBitmap(
+                context = context,
+                config = config,
+                widthPx = bmpW,
+                heightPx = bmpH
+            )
+        }
+
         Image(
             bitmap = clockBmp.asImageBitmap(),
             contentDescription = "Clock Preview",
@@ -397,6 +410,7 @@ private fun AppearanceSidePanePreview(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val density = LocalDensity.current.density.coerceAtLeast(2f)
     val showWeatherTab = (config.sideWidgetPage % 2 == 1)
     val bgAlpha = config.backgroundOpacity.coerceIn(0, 100) / 100f
     val baseSideBg = when {
@@ -406,41 +420,7 @@ private fun AppearanceSidePanePreview(
     }
     val sideBg = baseSideBg.copy(alpha = bgAlpha)
 
-    val sideBmp = remember(
-        showWeatherTab,
-        weatherData,
-        calendarEvents,
-        compact,
-        dynamicPalette,
-        config.isFahrenheit,
-        config.showWeather,
-        config.sideTextColorArgb,
-        config.sideAccentColorArgb,
-        config.sideScalePercent,
-        config.textShadowEnabled,
-        config.weatherMonochromeIcon
-    ) {
-        if (showWeatherTab) {
-            SideToolBitmapRenderer.renderWeatherBitmap(
-                weather = weatherData,
-                config = config,
-                widthPx = 300,
-                heightPx = if (compact) 160 else 420,
-                compact = compact
-            )
-        } else {
-            SideToolBitmapRenderer.renderCalendarBitmap(
-                events = calendarEvents,
-                widthPx = 300,
-                heightPx = if (compact) 160 else 420,
-                compact = compact,
-                accentColorInt = dynamicPalette?.accentArgb ?: AndroidColor.parseColor("#81C7D4"),
-                config = config
-            )
-        }
-    }
-
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .background(sideBg)
             .border(
@@ -451,6 +431,44 @@ private fun AppearanceSidePanePreview(
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
+        val bmpW = (maxWidth.value * density).roundToInt().coerceIn(160, 700)
+        val bmpH = (maxHeight.value * density).roundToInt().coerceIn(90, 600)
+        val sideBmp = remember(
+            bmpW,
+            bmpH,
+            showWeatherTab,
+            weatherData,
+            calendarEvents,
+            compact,
+            dynamicPalette,
+            config.isFahrenheit,
+            config.showWeather,
+            config.sideTextColorArgb,
+            config.sideAccentColorArgb,
+            config.sideScalePercent,
+            config.textShadowEnabled,
+            config.weatherMonochromeIcon
+        ) {
+            if (showWeatherTab) {
+                SideToolBitmapRenderer.renderWeatherBitmap(
+                    weather = weatherData,
+                    config = config,
+                    widthPx = bmpW,
+                    heightPx = bmpH,
+                    compact = compact
+                )
+            } else {
+                SideToolBitmapRenderer.renderCalendarBitmap(
+                    events = calendarEvents,
+                    widthPx = bmpW,
+                    heightPx = bmpH,
+                    compact = compact,
+                    accentColorInt = dynamicPalette?.accentArgb ?: AndroidColor.parseColor("#81C7D4"),
+                    config = config
+                )
+            }
+        }
+
         Image(
             bitmap = sideBmp.asImageBitmap(),
             contentDescription = if (showWeatherTab) "Weather Preview" else "Calendar Preview",
@@ -646,6 +664,11 @@ private fun ClockAppearanceSection(
         ClockCategory.ANALOG -> "指針時鐘 · ${face.displayName}"
         ClockCategory.FLIP -> "翻頁時鐘 · ${face.displayName}"
     }
+    val hasCustomSlots = config.clockSlot1ColorArgb != WIDGET_COLOR_DEFAULT ||
+            config.clockSlot2ColorArgb != WIDGET_COLOR_DEFAULT ||
+            config.clockSlot3ColorArgb != WIDGET_COLOR_DEFAULT ||
+            config.clockSlot4ColorArgb != WIDGET_COLOR_DEFAULT
+    var expandFineSlots by remember(category) { mutableStateOf(hasCustomSlots) }
 
     InspectorHeaderRow(
         title = categoryLabel,
@@ -654,6 +677,10 @@ private fun ClockAppearanceSection(
                 config.copy(
                     clockPrimaryColorArgb = WIDGET_COLOR_DEFAULT,
                     clockSecondaryColorArgb = WIDGET_COLOR_DEFAULT,
+                    clockSlot1ColorArgb = WIDGET_COLOR_DEFAULT,
+                    clockSlot2ColorArgb = WIDGET_COLOR_DEFAULT,
+                    clockSlot3ColorArgb = WIDGET_COLOR_DEFAULT,
+                    clockSlot4ColorArgb = WIDGET_COLOR_DEFAULT,
                     clockScalePercent = 100
                 )
             )
@@ -663,7 +690,7 @@ private fun ClockAppearanceSection(
     when (category) {
         ClockCategory.ANALOG -> {
             ColorSwatchRow(
-                label = "數字與主指針顏色",
+                label = "整體數字與主指針顏色",
                 swatches = ForegroundSwatches,
                 selectedArgb = config.clockPrimaryColorArgb,
                 onSelect = { onConfigChange(config.copy(clockPrimaryColorArgb = it)) }
@@ -677,33 +704,116 @@ private fun ClockAppearanceSection(
         }
         ClockCategory.DIGITAL -> {
             ColorSwatchRow(
-                label = "數字字體顏色",
+                label = "整體字體顏色",
                 swatches = ForegroundSwatches,
                 selectedArgb = config.clockPrimaryColorArgb,
                 onSelect = { onConfigChange(config.copy(clockPrimaryColorArgb = it)) }
             )
-            if (!config.is24Hour) {
-                ColorSwatchRow(
-                    label = "AM / PM 顏色",
-                    swatches = ForegroundSwatches,
-                    selectedArgb = config.clockSecondaryColorArgb,
-                    onSelect = { onConfigChange(config.copy(clockSecondaryColorArgb = it)) }
-                )
-            }
         }
         ClockCategory.FLIP -> {
-            ColorSwatchRow(
-                label = "翻頁數字顏色",
-                swatches = ForegroundSwatches,
-                selectedArgb = config.clockPrimaryColorArgb,
-                onSelect = { onConfigChange(config.copy(clockPrimaryColorArgb = it)) }
-            )
             ColorSwatchRow(
                 label = "翻頁卡片底色",
                 swatches = BackgroundSwatches,
                 selectedArgb = config.clockSecondaryColorArgb,
                 onSelect = { onConfigChange(config.copy(clockSecondaryColorArgb = it)) }
             )
+            ColorSwatchRow(
+                label = "整體數字顏色",
+                swatches = ForegroundSwatches,
+                selectedArgb = config.clockPrimaryColorArgb,
+                onSelect = { onConfigChange(config.copy(clockPrimaryColorArgb = it)) }
+            )
+        }
+    }
+
+    // 進階分區獨立配色折疊列（HH / : / MM / AM·PM 或 12 / 3 / 6 / 9）
+    val slotSectionTitle = if (category == ClockCategory.ANALOG) {
+        "四方位數字獨立配色（12 / 3 / 6 / 9）"
+    } else {
+        "分區獨立配色（小時 / 冒號 / 分鐘 / AM·PM）"
+    }
+    Surface(
+        onClick = { expandFineSlots = !expandFineSlots },
+        shape = RoundedCornerShape(10.dp),
+        color = Color(0xFF22222C),
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (expandFineSlots || hasCustomSlots) Color(0xFF81C7D4).copy(alpha = 0.6f) else Color(0xFF323240)
+        ),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = slotSectionTitle,
+                color = if (expandFineSlots || hasCustomSlots) Color(0xFF81C7D4) else Color(0xFFD0D0DC),
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                text = if (expandFineSlots) "收合 ▲" else "展開 ▼",
+                color = Color(0xFF9A9AA6),
+                fontSize = 11.5.sp
+            )
+        }
+    }
+
+    if (expandFineSlots) {
+        if (category == ClockCategory.ANALOG) {
+            ColorSwatchRow(
+                label = "12 點數字",
+                swatches = ForegroundSwatches,
+                selectedArgb = config.clockSlot1ColorArgb,
+                onSelect = { onConfigChange(config.copy(clockSlot1ColorArgb = it)) }
+            )
+            ColorSwatchRow(
+                label = "3 點數字",
+                swatches = ForegroundSwatches,
+                selectedArgb = config.clockSlot2ColorArgb,
+                onSelect = { onConfigChange(config.copy(clockSlot2ColorArgb = it)) }
+            )
+            ColorSwatchRow(
+                label = "6 點數字",
+                swatches = ForegroundSwatches,
+                selectedArgb = config.clockSlot3ColorArgb,
+                onSelect = { onConfigChange(config.copy(clockSlot3ColorArgb = it)) }
+            )
+            ColorSwatchRow(
+                label = "9 點數字",
+                swatches = ForegroundSwatches,
+                selectedArgb = config.clockSlot4ColorArgb,
+                onSelect = { onConfigChange(config.copy(clockSlot4ColorArgb = it)) }
+            )
+        } else {
+            ColorSwatchRow(
+                label = "小時（HH）",
+                swatches = ForegroundSwatches,
+                selectedArgb = config.clockSlot1ColorArgb,
+                onSelect = { onConfigChange(config.copy(clockSlot1ColorArgb = it)) }
+            )
+            ColorSwatchRow(
+                label = "冒號（:）",
+                swatches = ForegroundSwatches,
+                selectedArgb = config.clockSlot2ColorArgb,
+                onSelect = { onConfigChange(config.copy(clockSlot2ColorArgb = it)) }
+            )
+            ColorSwatchRow(
+                label = "分鐘（MM）",
+                swatches = ForegroundSwatches,
+                selectedArgb = config.clockSlot3ColorArgb,
+                onSelect = { onConfigChange(config.copy(clockSlot3ColorArgb = it)) }
+            )
+            if (!config.is24Hour) {
+                ColorSwatchRow(
+                    label = "AM / PM",
+                    swatches = ForegroundSwatches,
+                    selectedArgb = config.clockSlot4ColorArgb,
+                    onSelect = { onConfigChange(config.copy(clockSlot4ColorArgb = it)) }
+                )
+            }
         }
     }
 
@@ -915,6 +1025,9 @@ private fun ColorSwatchRow(
     selectedArgb: Int,
     onSelect: (Int) -> Unit
 ) {
+    var showColorPicker by remember { mutableStateOf(false) }
+    val isCustomPicked = selectedArgb != WIDGET_COLOR_DEFAULT && swatches.none { it.argb == selectedArgb }
+
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
             text = label,
@@ -929,37 +1042,82 @@ private fun ColorSwatchRow(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            swatches.forEach { option ->
-                val isSelected = option.argb == selectedArgb
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.clickable { onSelect(option.argb) }
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(30.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (option.argb == WIDGET_COLOR_DEFAULT) Color(0xFF2A2A36) else Color(option.argb)
-                            )
-                            .border(
-                                width = if (isSelected) 2.5.dp else 1.dp,
-                                color = if (isSelected) Color(0xFF81C7D4) else Color.White.copy(alpha = 0.35f),
-                                shape = CircleShape
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (option.argb == WIDGET_COLOR_DEFAULT) {
-                            Text(
-                                text = "預設",
-                                color = Color.White,
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.Bold
+            // 自訂調色盤按鈕（固定放在最左側方便存取）
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (isCustomPicked) {
+                            Brush.linearGradient(listOf(Color(selectedArgb), Color(selectedArgb)))
+                        } else {
+                            Brush.sweepGradient(
+                                listOf(
+                                    Color(0xFFFF4B4B),
+                                    Color(0xFFFFD166),
+                                    Color(0xFF5DAC81),
+                                    Color(0xFF42A5F5),
+                                    Color(0xFFAB47BC),
+                                    Color(0xFFFF4B4B)
+                                )
                             )
                         }
+                    )
+                    .border(
+                        width = if (isCustomPicked) 2.5.dp else 1.2.dp,
+                        color = if (isCustomPicked) Color(0xFF81C7D4) else Color.White.copy(alpha = 0.55f),
+                        shape = CircleShape
+                    )
+                    .clickable { showColorPicker = true },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "+",
+                    color = Color.White,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            swatches.forEach { option ->
+                val isSelected = option.argb == selectedArgb
+                Box(
+                    modifier = Modifier
+                        .size(30.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (option.argb == WIDGET_COLOR_DEFAULT) Color(0xFF2A2A36) else Color(option.argb)
+                        )
+                        .border(
+                            width = if (isSelected) 2.5.dp else 1.dp,
+                            color = if (isSelected) Color(0xFF81C7D4) else Color.White.copy(alpha = 0.35f),
+                            shape = CircleShape
+                        )
+                        .clickable { onSelect(option.argb) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (option.argb == WIDGET_COLOR_DEFAULT) {
+                        Text(
+                            text = "預設",
+                            color = Color.White,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
                 }
             }
         }
+    }
+
+    if (showColorPicker) {
+        WidgetColorPickerDialog(
+            title = "自訂$label",
+            initialArgb = selectedArgb,
+            onConfirm = { pickedArgb ->
+                onSelect(pickedArgb)
+                showColorPicker = false
+            },
+            onDismiss = { showColorPicker = false }
+        )
     }
 }

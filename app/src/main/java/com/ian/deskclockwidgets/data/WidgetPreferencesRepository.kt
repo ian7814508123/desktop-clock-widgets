@@ -52,6 +52,10 @@ data class WidgetInstanceConfig(
     val textShadowEnabled: Boolean = false,                  // 全域文字／圖形對比陰影（淺色桌布防看不清）
     val clockPrimaryColorArgb: Int = WIDGET_COLOR_DEFAULT,   // 時鐘主色（數位字體／類比數字與時針／翻頁數字）
     val clockSecondaryColorArgb: Int = WIDGET_COLOR_DEFAULT, // 時鐘輔色（數位AM/PM／類比刻度與分針／翻頁卡片底色）
+    val clockSlot1ColorArgb: Int = WIDGET_COLOR_DEFAULT,     // 分區配色1（數位/翻頁: 小時 HH ｜ 指針: 12點）
+    val clockSlot2ColorArgb: Int = WIDGET_COLOR_DEFAULT,     // 分區配色2（數位/翻頁: 冒號 : ｜ 指針: 3點）
+    val clockSlot3ColorArgb: Int = WIDGET_COLOR_DEFAULT,     // 分區配色3（數位/翻頁: 分鐘 MM ｜ 指針: 6點）
+    val clockSlot4ColorArgb: Int = WIDGET_COLOR_DEFAULT,     // 分區配色4（數位/翻頁: AM/PM ｜ 指針: 9點）
     val clockScalePercent: Int = 100,                        // 時鐘縮放倍率 70~120%
     val dateTextColorArgb: Int = WIDGET_COLOR_DEFAULT,       // 角落日期與電量文字色
     val dateScalePercent: Int = 100,                         // 角落日期與電量縮放 80~140%
@@ -83,6 +87,10 @@ class WidgetPreferencesRepository(private val context: Context) {
     private fun keyTextShadow(id: Int) = booleanPreferencesKey("w_${id}_text_shadow")
     private fun keyClockPrimaryColor(id: Int) = intPreferencesKey("w_${id}_clock_primary_color")
     private fun keyClockSecondaryColor(id: Int) = intPreferencesKey("w_${id}_clock_secondary_color")
+    private fun keyClockSlot1Color(id: Int) = intPreferencesKey("w_${id}_clock_slot1_color")
+    private fun keyClockSlot2Color(id: Int) = intPreferencesKey("w_${id}_clock_slot2_color")
+    private fun keyClockSlot3Color(id: Int) = intPreferencesKey("w_${id}_clock_slot3_color")
+    private fun keyClockSlot4Color(id: Int) = intPreferencesKey("w_${id}_clock_slot4_color")
     private fun keyClockScale(id: Int) = intPreferencesKey("w_${id}_clock_scale")
     private fun keyDateTextColor(id: Int) = intPreferencesKey("w_${id}_date_text_color")
     private fun keyDateScale(id: Int) = intPreferencesKey("w_${id}_date_scale")
@@ -123,6 +131,10 @@ class WidgetPreferencesRepository(private val context: Context) {
             textShadowEnabled = prefs[keyTextShadow(appWidgetId)] ?: false,
             clockPrimaryColorArgb = prefs[keyClockPrimaryColor(appWidgetId)] ?: WIDGET_COLOR_DEFAULT,
             clockSecondaryColorArgb = prefs[keyClockSecondaryColor(appWidgetId)] ?: WIDGET_COLOR_DEFAULT,
+            clockSlot1ColorArgb = prefs[keyClockSlot1Color(appWidgetId)] ?: WIDGET_COLOR_DEFAULT,
+            clockSlot2ColorArgb = prefs[keyClockSlot2Color(appWidgetId)] ?: WIDGET_COLOR_DEFAULT,
+            clockSlot3ColorArgb = prefs[keyClockSlot3Color(appWidgetId)] ?: WIDGET_COLOR_DEFAULT,
+            clockSlot4ColorArgb = prefs[keyClockSlot4Color(appWidgetId)] ?: WIDGET_COLOR_DEFAULT,
             clockScalePercent = (prefs[keyClockScale(appWidgetId)] ?: 100).coerceIn(70, 120),
             dateTextColorArgb = prefs[keyDateTextColor(appWidgetId)] ?: WIDGET_COLOR_DEFAULT,
             dateScalePercent = (prefs[keyDateScale(appWidgetId)] ?: 100).coerceIn(80, 140),
@@ -159,6 +171,10 @@ class WidgetPreferencesRepository(private val context: Context) {
             prefs[keyTextShadow(appWidgetId)] = config.textShadowEnabled
             prefs[keyClockPrimaryColor(appWidgetId)] = config.clockPrimaryColorArgb
             prefs[keyClockSecondaryColor(appWidgetId)] = config.clockSecondaryColorArgb
+            prefs[keyClockSlot1Color(appWidgetId)] = config.clockSlot1ColorArgb
+            prefs[keyClockSlot2Color(appWidgetId)] = config.clockSlot2ColorArgb
+            prefs[keyClockSlot3Color(appWidgetId)] = config.clockSlot3ColorArgb
+            prefs[keyClockSlot4Color(appWidgetId)] = config.clockSlot4ColorArgb
             prefs[keyClockScale(appWidgetId)] = config.clockScalePercent.coerceIn(70, 120)
             prefs[keyDateTextColor(appWidgetId)] = config.dateTextColorArgb
             prefs[keyDateScale(appWidgetId)] = config.dateScalePercent.coerceIn(80, 140)
@@ -191,6 +207,10 @@ class WidgetPreferencesRepository(private val context: Context) {
             prefs.remove(keyTextShadow(appWidgetId))
             prefs.remove(keyClockPrimaryColor(appWidgetId))
             prefs.remove(keyClockSecondaryColor(appWidgetId))
+            prefs.remove(keyClockSlot1Color(appWidgetId))
+            prefs.remove(keyClockSlot2Color(appWidgetId))
+            prefs.remove(keyClockSlot3Color(appWidgetId))
+            prefs.remove(keyClockSlot4Color(appWidgetId))
             prefs.remove(keyClockScale(appWidgetId))
             prefs.remove(keyDateTextColor(appWidgetId))
             prefs.remove(keyDateScale(appWidgetId))

@@ -102,13 +102,14 @@ object ClockFaceBitmapRenderer {
         val cal = Calendar.getInstance().apply { timeInMillis = nowMillis }
         val isAM = cal.get(Calendar.AM_PM) == Calendar.AM
 
-        val padX = canvas.width * 0.07f
-        val padY = canvas.height * 0.12f
-        val availW = (canvas.width - padX * 2f).coerceAtLeast(1f) * scale
-        val availH = (canvas.height - padY * 2f).coerceAtLeast(1f) * scale
+        val padX = canvas.width * 0.08f
+        val padY = canvas.height * 0.14f
+        val availW = ((canvas.width - padX * 2f).coerceAtLeast(1f) * scale).coerceAtMost(canvas.width * 0.96f)
+        val availH = ((canvas.height - padY * 2f).coerceAtLeast(1f) * scale).coerceAtMost(canvas.height * 0.94f)
 
-        data class GlyphItem(val resId: Int, val aspect: Float, val isAmPm: Boolean = false)
+        data class GlyphItem(val resId: Int, val aspect: Float, val slot: Int)
         val items = mutableListOf<GlyphItem>()
+        var seenColon = false
         timeText.forEach { ch ->
             val resId = ClockFaceRegistry.getDigitalDigitDrawable(ch, stylePrefix) ?: return@forEach
             val d = ContextCompat.getDrawable(context, resId)
@@ -117,7 +118,15 @@ object ClockFaceBitmapRenderer {
             } else {
                 if (ch == ':') 0.35f else 0.65f
             }
-            items.add(GlyphItem(resId, aspect))
+            val slot = when {
+                ch == ':' -> {
+                    seenColon = true
+                    2 // 冒號
+                }
+                !seenColon -> 1 // 小時 HH
+                else -> 3 // 分鐘 MM
+            }
+            items.add(GlyphItem(resId, aspect, slot))
         }
         if (!config.is24Hour) {
             val amPmRes = ClockFaceRegistry.getDigitalAmPmDrawable(isAM, stylePrefix)
@@ -125,7 +134,7 @@ object ClockFaceBitmapRenderer {
             val aspect = if (d != null && d.intrinsicHeight > 0) {
                 (d.intrinsicWidth.toFloat() / d.intrinsicHeight.toFloat()) * 0.42f
             } else 0.4f
-            items.add(GlyphItem(amPmRes, aspect, isAmPm = true))
+            items.add(GlyphItem(amPmRes, aspect, slot = 4))
         }
 
         if (items.isEmpty()) return
@@ -140,45 +149,52 @@ object ClockFaceBitmapRenderer {
         val primaryColor = config.clockPrimaryColorArgb
         val secondaryColor = config.clockSecondaryColorArgb
 
-        val digitFilter: ColorFilter? = when {
-            primaryColor == WIDGET_COLOR_DEFAULT -> null
+        fun makeDigitalFilter(targetColor: Int): ColorFilter? = when {
+            targetColor == WIDGET_COLOR_DEFAULT -> null
             stylePrefix == "rafm" -> createDuotoneColorFilter(
                 lum0 = 254f,
                 lum1 = 125f,
                 targetColor0 = Color.WHITE,
-                targetColor1 = primaryColor
+                targetColor1 = targetColor
             )
-            else -> PorterDuffColorFilter(primaryColor, PorterDuff.Mode.SRC_IN)
+            else -> PorterDuffColorFilter(targetColor, PorterDuff.Mode.SRC_IN)
         }
+
+        val hourColor = config.clockSlot1ColorArgb.takeIf { it != WIDGET_COLOR_DEFAULT } ?: primaryColor
+        val colonColor = config.clockSlot2ColorArgb.takeIf { it != WIDGET_COLOR_DEFAULT } ?: primaryColor
+        val minColor = config.clockSlot3ColorArgb.takeIf { it != WIDGET_COLOR_DEFAULT } ?: primaryColor
         val amPmColor = when {
+            config.clockSlot4ColorArgb != WIDGET_COLOR_DEFAULT -> config.clockSlot4ColorArgb
             secondaryColor != WIDGET_COLOR_DEFAULT -> secondaryColor
             primaryColor != WIDGET_COLOR_DEFAULT -> primaryColor
             else -> WIDGET_COLOR_DEFAULT
         }
-        val amPmFilter: ColorFilter? = when {
-            amPmColor == WIDGET_COLOR_DEFAULT -> null
-            stylePrefix == "rafm" -> createDuotoneColorFilter(
-                lum0 = 254f,
-                lum1 = 125f,
-                targetColor0 = Color.WHITE,
-                targetColor1 = amPmColor
-            )
-            else -> PorterDuffColorFilter(amPmColor, PorterDuff.Mode.SRC_IN)
-        }
+
+        val filterHour = makeDigitalFilter(hourColor)
+        val filterColon = makeDigitalFilter(colonColor)
+        val filterMin = makeDigitalFilter(minColor)
+        val filterAmPm = makeDigitalFilter(amPmColor)
+
         val shadowFilter = if (config.textShadowEnabled) {
             PorterDuffColorFilter(Color.argb(120, 0, 0, 0), PorterDuff.Mode.SRC_IN)
         } else null
         val shadowOffset = (glyphH * 0.025f).coerceAtLeast(2f)
 
         items.forEach { item ->
-            val drawH = if (item.isAmPm) glyphH * 0.42f else glyphH
+            val isAmPm = item.slot == 4
+            val drawH = if (isAmPm) glyphH * 0.42f else glyphH
             val drawW = item.aspect * glyphH
-            val top = if (item.isAmPm) {
+            val top = if (isAmPm) {
                 centerY + glyphH * 0.5f - drawH
             } else {
                 centerY - drawH / 2f
             }
-            val filter = if (item.isAmPm) amPmFilter else digitFilter
+            val filter = when (item.slot) {
+                1 -> filterHour
+                2 -> filterColon
+                3 -> filterMin
+                else -> filterAmPm
+            }
             if (shadowFilter != null) {
                 ContextCompat.getDrawable(context, item.resId)?.mutate()?.apply {
                     colorFilter = shadowFilter
@@ -218,9 +234,15 @@ object ClockFaceBitmapRenderer {
         val height = canvas.height.toFloat()
         val cx = width / 2f
         val cy = height / 2f
-        val baseRadius = (minOf(width, height) / 2f) * scale
+        // 100% 時保留適度留白，120% 時剛好撐滿畫布安全邊界（不超出 Bitmap 造成裁切）
+        val safeScale = (scale * 0.88f).coerceIn(0.60f, 1.04f)
+        val baseRadius = (minOf(width, height) / 2f) * safeScale
         val primaryOverride = config.clockPrimaryColorArgb.takeIf { it != WIDGET_COLOR_DEFAULT }
         val secondaryOverride = config.clockSecondaryColorArgb.takeIf { it != WIDGET_COLOR_DEFAULT }
+        val slot1Override = config.clockSlot1ColorArgb.takeIf { it != WIDGET_COLOR_DEFAULT }
+        val slot2Override = config.clockSlot2ColorArgb.takeIf { it != WIDGET_COLOR_DEFAULT }
+        val slot3Override = config.clockSlot3ColorArgb.takeIf { it != WIDGET_COLOR_DEFAULT }
+        val slot4Override = config.clockSlot4ColorArgb.takeIf { it != WIDGET_COLOR_DEFAULT }
         val shadowOn = config.textShadowEnabled
 
         val cal = Calendar.getInstance().apply { timeInMillis = nowMillis }
@@ -284,10 +306,10 @@ object ClockFaceBitmapRenderer {
                 val bottomEdge = cy + scaledH / 2f
                 val leftEdge = cx - scaledW / 2f
                 val rightEdge = cx + scaledW / 2f
-                drawCenteredDrawable(canvas, d12, cx, topEdge + inset + digitH / 2f, digitH, primaryOverride, shadowOn)
-                drawCenteredDrawable(canvas, d6, cx, bottomEdge - inset - digitH / 2f, digitH, primaryOverride, shadowOn)
-                drawCenteredDrawable(canvas, d9, leftEdge + inset + digitH * 0.35f, cy, digitH, primaryOverride, shadowOn)
-                drawCenteredDrawable(canvas, d3, rightEdge - inset - digitH * 0.35f, cy, digitH, primaryOverride, shadowOn)
+                drawCenteredDrawable(canvas, d12, cx, topEdge + inset + digitH / 2f, digitH, slot1Override ?: primaryOverride, shadowOn)
+                drawCenteredDrawable(canvas, d6, cx, bottomEdge - inset - digitH / 2f, digitH, slot3Override ?: primaryOverride, shadowOn)
+                drawCenteredDrawable(canvas, d9, leftEdge + inset + digitH * 0.35f, cy, digitH, slot4Override ?: primaryOverride, shadowOn)
+                drawCenteredDrawable(canvas, d3, rightEdge - inset - digitH * 0.35f, cy, digitH, slot2Override ?: primaryOverride, shadowOn)
 
                 val handPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = primaryOverride ?: Color.WHITE
@@ -350,10 +372,10 @@ object ClockFaceBitmapRenderer {
 
                 val digitH = baseRadius * 0.28f
                 val numR = innerR * 0.75f
-                drawCenteredDrawable(canvas, d12, cx, cy - numR, digitH, vintageGold, shadowOn)
-                drawCenteredDrawable(canvas, d6, cx, cy + numR, digitH, vintageGold, shadowOn)
-                drawCenteredDrawable(canvas, d9, cx - numR, cy, digitH, vintageGold, shadowOn)
-                drawCenteredDrawable(canvas, d3, cx + numR, cy, digitH, vintageGold, shadowOn)
+                drawCenteredDrawable(canvas, d12, cx, cy - numR, digitH, slot1Override ?: vintageGold, shadowOn)
+                drawCenteredDrawable(canvas, d6, cx, cy + numR, digitH, slot3Override ?: vintageGold, shadowOn)
+                drawCenteredDrawable(canvas, d9, cx - numR, cy, digitH, slot4Override ?: vintageGold, shadowOn)
+                drawCenteredDrawable(canvas, d3, cx + numR, cy, digitH, slot2Override ?: vintageGold, shadowOn)
 
                 fun drawSword(angleDeg: Float, len: Float, baseW: Float) {
                     val rad = (angleDeg * PI / 180.0).toFloat()
@@ -387,10 +409,10 @@ object ClockFaceBitmapRenderer {
             // 款式 2：ZMG 超橢圓（Squircle）圓點刻度 + 四色數字 + 米白/橘棕指針（與 MainActivity.kt 完全對齊）
             else -> {
                 canvas.drawColor(Color.TRANSPARENT)
-                val color12 = primaryOverride ?: Color.parseColor("#FFD166")
-                val color3 = primaryOverride ?: Color.parseColor("#81C784")
-                val color6 = primaryOverride ?: Color.parseColor("#FF708D")
-                val color9 = primaryOverride ?: Color.parseColor("#90CAF9")
+                val color12 = slot1Override ?: primaryOverride ?: Color.parseColor("#FFD166")
+                val color3 = slot2Override ?: primaryOverride ?: Color.parseColor("#81C784")
+                val color6 = slot3Override ?: primaryOverride ?: Color.parseColor("#FF708D")
+                val color9 = slot4Override ?: primaryOverride ?: Color.parseColor("#90CAF9")
 
                 val handHourColor = primaryOverride ?: Color.parseColor("#F3EEE6")
                 val handMinColor = secondaryOverride ?: Color.parseColor("#E09F67")
@@ -531,10 +553,10 @@ object ClockFaceBitmapRenderer {
         val cal = Calendar.getInstance().apply { timeInMillis = nowMillis }
         val isAM = cal.get(Calendar.AM_PM) == Calendar.AM
 
-        val padX = canvas.width * 0.07f
-        val padY = canvas.height * 0.12f
-        val availW = (canvas.width - padX * 2f).coerceAtLeast(1f) * scale
-        val availH = (canvas.height - padY * 2f).coerceAtLeast(1f) * scale
+        val padX = canvas.width * 0.08f
+        val padY = canvas.height * 0.14f
+        val availW = ((canvas.width - padX * 2f).coerceAtLeast(1f) * scale).coerceAtMost(canvas.width * 0.96f)
+        val availH = ((canvas.height - padY * 2f).coerceAtLeast(1f) * scale).coerceAtMost(canvas.height * 0.94f)
 
         val digitAspect = 0.68f
         val colonAspect = 0.24f
@@ -553,46 +575,70 @@ object ClockFaceBitmapRenderer {
 
         val primaryOverride = config.clockPrimaryColorArgb.takeIf { it != WIDGET_COLOR_DEFAULT }
         val cardBgOverride = config.clockSecondaryColorArgb.takeIf { it != WIDGET_COLOR_DEFAULT }
-        val flipCardFilter: ColorFilter? = if (primaryOverride != null || cardBgOverride != null) {
-            if (stylePrefix == "fft") {
+        val hourDigitOverride = config.clockSlot1ColorArgb.takeIf { it != WIDGET_COLOR_DEFAULT } ?: primaryOverride
+        val colonOverride = config.clockSlot2ColorArgb.takeIf { it != WIDGET_COLOR_DEFAULT } ?: primaryOverride
+        val minDigitOverride = config.clockSlot3ColorArgb.takeIf { it != WIDGET_COLOR_DEFAULT } ?: primaryOverride
+        val amPmOverride = config.clockSlot4ColorArgb.takeIf { it != WIDGET_COLOR_DEFAULT } ?: primaryOverride
+
+        fun makeFlipCardFilter(digitColor: Int?): ColorFilter? {
+            if (digitColor == null && cardBgOverride == null) return null
+            return if (stylePrefix == "fft") {
                 createDuotoneColorFilter(
                     lum0 = 247.2f,
                     lum1 = 0f,
                     targetColor0 = cardBgOverride ?: Color.parseColor("#FFF6E9"),
-                    targetColor1 = primaryOverride ?: Color.BLACK
+                    targetColor1 = digitColor ?: Color.BLACK
                 )
             } else {
                 createDuotoneColorFilter(
                     lum0 = 63.15f,
                     lum1 = 179.55f,
                     targetColor0 = cardBgOverride ?: Color.parseColor("#3C4043"),
-                    targetColor1 = primaryOverride ?: Color.parseColor("#81C7D4")
+                    targetColor1 = digitColor ?: Color.parseColor("#81C7D4")
+                )
+            }
+        }
+
+        val hourCardFilter = makeFlipCardFilter(hourDigitOverride)
+        val minCardFilter = makeFlipCardFilter(minDigitOverride)
+        val colonFilter: ColorFilter? = colonOverride?.let { PorterDuffColorFilter(it, PorterDuff.Mode.SRC_IN) }
+        val amPmFilter: ColorFilter? = if (amPmOverride != null || cardBgOverride != null) {
+            if (stylePrefix == "fft") {
+                createDuotoneColorFilter(
+                    lum0 = 247.2f,
+                    lum1 = 0f,
+                    targetColor0 = cardBgOverride ?: Color.parseColor("#FFF6E9"),
+                    targetColor1 = amPmOverride ?: Color.BLACK
+                )
+            } else {
+                createDuotoneColorFilter(
+                    lum0 = 63.15f,
+                    lum1 = 143.48f, // pp_am / pp_pm 文字色 #5DAC81 的亮度值
+                    targetColor0 = cardBgOverride ?: Color.parseColor("#3C4043"),
+                    targetColor1 = amPmOverride ?: Color.parseColor("#5DAC81")
                 )
             }
         } else null
-        val accentTintFilter: ColorFilter? = primaryOverride?.let {
-            PorterDuffColorFilter(it, PorterDuff.Mode.SRC_IN)
-        }
 
         val splitLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.BLACK
             strokeWidth = (cardH * 0.025f).coerceAtLeast(2f)
         }
 
-        fun drawFlipDigit(ch: Char, x: Float) {
+        fun drawFlipDigit(ch: Char, x: Float, cardFilter: ColorFilter?) {
             val halfH = cardH / 2f
             val topRes = ClockFaceRegistry.getFlipDigitDrawable(ch, isTop = true, stylePrefix = stylePrefix)
             val botRes = ClockFaceRegistry.getFlipDigitDrawable(ch, isTop = false, stylePrefix = stylePrefix)
             if (topRes != null) {
                 ContextCompat.getDrawable(context, topRes)?.mutate()?.apply {
-                    colorFilter = flipCardFilter
+                    colorFilter = cardFilter
                     setBounds(x.roundToInt(), topY.roundToInt(), (x + cardW).roundToInt(), (topY + halfH).roundToInt())
                     draw(canvas)
                 }
             }
             if (botRes != null) {
                 ContextCompat.getDrawable(context, botRes)?.mutate()?.apply {
-                    colorFilter = flipCardFilter
+                    colorFilter = cardFilter
                     setBounds(x.roundToInt(), (topY + halfH).roundToInt(), (x + cardW).roundToInt(), (topY + cardH).roundToInt())
                     draw(canvas)
                 }
@@ -601,13 +647,13 @@ object ClockFaceBitmapRenderer {
         }
 
         hourStr.forEach { ch ->
-            drawFlipDigit(ch, cursorX)
+            drawFlipDigit(ch, cursorX, hourCardFilter)
             cursorX += cardW + gap
         }
 
         val colonRes = ClockFaceRegistry.getFlipColonDrawable(stylePrefix)
         ContextCompat.getDrawable(context, colonRes)?.mutate()?.apply {
-            colorFilter = accentTintFilter
+            colorFilter = colonFilter
             val cTop = topY + cardH * 0.25f
             setBounds(cursorX.roundToInt(), cTop.roundToInt(), (cursorX + colonW).roundToInt(), (cTop + cardH * 0.5f).roundToInt())
             draw(canvas)
@@ -615,7 +661,7 @@ object ClockFaceBitmapRenderer {
         cursorX += colonW + gap
 
         minStr.forEach { ch ->
-            drawFlipDigit(ch, cursorX)
+            drawFlipDigit(ch, cursorX, minCardFilter)
             cursorX += cardW + gap
         }
 
@@ -623,7 +669,7 @@ object ClockFaceBitmapRenderer {
         if (!config.is24Hour) {
             val amPmRes = ClockFaceRegistry.getFlipAmPmDrawable(isAM, stylePrefix)
             ContextCompat.getDrawable(context, amPmRes)?.mutate()?.apply {
-                colorFilter = accentTintFilter
+                colorFilter = amPmFilter
                 val h = cardH * 0.36f
                 val w = cardH * amPmAspect
                 val y = topY + cardH - h

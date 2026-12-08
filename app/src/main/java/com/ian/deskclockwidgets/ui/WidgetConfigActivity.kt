@@ -690,21 +690,17 @@ private fun WidgetGestureEditorScreen(
                     selectedTarget = selectedTarget,
                     onSelectTarget = { selectedTarget = it }
                 )
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // 依選中元件動態展開可自訂外觀面板（含底板與背景）
+                WidgetAppearanceInspectorPanel(
+                    config = current,
+                    selectedTarget = selectedTarget,
+                    onConfigChange = { config = it },
+                    modifier = Modifier.weight(1f, fill = false)
+                )
             }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // 依目前模式與選中元件動態展開可自訂外觀面板
-            WidgetAppearanceInspectorPanel(
-                config = current,
-                selectedTarget = if (editorMode == WidgetEditorMode.STYLE_SWITCH) {
-                    WidgetEditTarget.GLOBAL
-                } else {
-                    selectedTarget
-                },
-                onConfigChange = { config = it },
-                modifier = Modifier.weight(1f, fill = false)
-            )
         }
 
         // 底部確認與取消按鈕
