@@ -13,3 +13,16 @@
     @androidx.compose.runtime.Composable *;
 }
 -dontwarn kotlinx.coroutines.**
+
+# 4. 保留 Room / WorkManager 資料庫實作類別與無參數建構子（AGP 9 R8 Full Mode 必須）
+-keep class * extends androidx.room.RoomDatabase {
+    public <init>();
+}
+-keep class androidx.work.impl.WorkDatabase_Impl {
+    public <init>();
+}
+
+# 5. 保留 WorkManager Worker 建構子
+-keep class * extends androidx.work.ListenableWorker {
+    public <init>(android.content.Context, androidx.work.WorkerParameters);
+}
