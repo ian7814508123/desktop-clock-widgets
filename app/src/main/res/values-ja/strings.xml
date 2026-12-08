@@ -123,6 +123,22 @@
     <!-- 作者とバージョン情報 -->
     <string name="settings_version_title">バージョン情報</string>
     <string name="settings_version_current">現在のバージョン：v%1$s (Build %2$s)</string>
+    <string name="update_check_button">アップデートを確認</string>
+    <string name="update_checking">確認中…</string>
+    <string name="update_up_to_date">最新バージョンです</string>
+    <string name="update_check_failed">アップデートの確認に失敗しました</string>
+    <string name="update_found_badge">新バージョン v%1$s</string>
+    <string name="update_dialog_title">新しいバージョンがあります (v%1$s)</string>
+    <string name="update_download_now">ダウンロードしてインストール</string>
+    <string name="update_open_github">GitHub を開く</string>
+    <string name="update_later">あとで</string>
+    <string name="update_cancel">キャンセル</string>
+    <string name="update_downloading">アップデートをダウンロード中…</string>
+    <string name="update_downloading_percent">ダウンロード中 %1$d%%</string>
+    <string name="update_download_complete">ダウンロードが完了しました。</string>
+    <string name="update_install_now">今すぐインストール</string>
+    <string name="update_permission_needed">このアプリからのインストール権限を許可してから、インストールをタップしてください。</string>
+    <string name="update_open_permission">インストール権限を設定</string>
     <string name="settings_author_title">作者情報</string>
     <string name="settings_author_placeholder">未設定</string>
 

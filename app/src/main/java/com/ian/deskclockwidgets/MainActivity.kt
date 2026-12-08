@@ -148,6 +148,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.ian.deskclockwidgets.clock.ClockFaceRegistry
 import com.ian.deskclockwidgets.config.AuthorConfig
+import com.ian.deskclockwidgets.ui.AppUpdateSection
 import com.ian.deskclockwidgets.ui.GreetingChecklistDialog
 import com.ian.deskclockwidgets.ui.TimeoutSliderSection
 import java.net.HttpURLConnection
@@ -2768,6 +2769,8 @@ fun ClockSettingsDialog(
                                 fontSize = 13.sp,
                                 color = Color.Gray
                             )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            AppUpdateSection(currentVersionName = versionName)
                         }
 
                         // 作者資訊 Config 預留區（於 AuthorConfig.kt 填入後自動呈現）
