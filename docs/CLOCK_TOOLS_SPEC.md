@@ -237,6 +237,6 @@ flowchart LR
 | **方案 B：可選常駐微縮工具入口 ＋ 桌面零跳轉操作** | 1. 新增開關 `alwaysShowToolLauncher`：開啟後即使 0 項工具運作，右下角常駐低調半透明微縮鈕（`☰` 或 `+`），點擊直達工具中心。<br>2. 單項計時器／碼錶運作時，膠囊旁附 1 顆迷你「暫停／開始」按鈕（透過 Glance `ActionCallback` 在桌面直接暫停／繼續，免開 APP）。 | 未鎖定時仍可點時鐘改外觀、點右下角用工具；桌面即可直接控制計時器與碼錶。 | 開啟常駐入口時右下角會多一顆常駐小圖示；`2×1` 等窄尺寸需維持隱藏。 |
 | **方案 C：編輯器與工具中心雙向一鍵互轉** | 於 `WidgetConfigActivity` 頂部控制列新增「開啟鬧鐘／計時工具」快捷鈕；反之在主 APP 工具中心亦可引導管理桌面小工具。 | 不論點擊 Widget 進入哪個畫面，皆可一步切到另一功能，降低走錯入口的挫敗感。 | 需多一次點擊才能到達目標，適合做為輔助而非唯一入口。 |
 
-#### 建議採用組合（Phase 4 規劃方向）
-推薦採用 **「方案 A（鎖定後預設支援點時鐘開啟工具中心，並提示長按可改外觀）＋ 方案 B（可選常駐微縮入口 & 桌面膠囊直接暫停／繼續）＋ 方案 C（編輯器頂部一鍵跳工具）」**：
-- [ ] 待拍板選用方案後，補齊 `WidgetInstanceConfig` 欄位（如 `lockedTapAction`、`alwaysShowToolLauncher`、`enableWidgetQuickToggle`）與 Glance `ActionCallback` 實作。
+#### 採用組合（Phase 4 已實作）
+已採用並完成實作 **「方案 A（鎖定後預設支援點時鐘開啟工具中心，並提示長按可改外觀）＋ 方案 B（可選常駐微縮入口 & 桌面膠囊直接暫停／繼續）＋ 方案 C（編輯器頂部一鍵跳工具）」**：
+- [x] 已補齊 `WidgetInstanceConfig` 欄位（`lockedTapAction`、`alwaysShowToolLauncher`、`enableWidgetQuickToggle`）、`WidgetPreferencesRepository` 持久化、Glance `ToggleWidgetToolAction`（`ActionCallback`）與編輯器／設定頁／外觀預覽整合。

@@ -215,7 +215,8 @@ data class ActiveToolEntry(
     val isCountDown: Boolean = false,
     val staticLabel: String = "",
     val secondaryStaticLabel: String = "",
-    val targetTab: ClockToolTab = kind.targetTab
+    val targetTab: ClockToolTab = kind.targetTab,
+    val entityId: String = ""
 )
 
 /**

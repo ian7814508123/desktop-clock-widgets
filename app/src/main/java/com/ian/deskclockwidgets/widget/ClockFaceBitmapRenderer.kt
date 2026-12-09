@@ -1017,4 +1017,158 @@ object ClockFaceBitmapRenderer {
 
         return bmp
     }
+
+    /**
+     * 繪製 0 項工具運作時右下角可選常駐的「低調微縮工具入口（☰）」圓形 Bitmap。
+     */
+    fun renderToolLauncherMiniButtonBitmap(
+        accentColorArgb: Int,
+        bgOpacityPercent: Int,
+        isLightBg: Boolean,
+        density: Float,
+        scalePercent: Int = 100,
+        textShadowEnabled: Boolean = false
+    ): Bitmap {
+        val scale = scalePercent.coerceIn(80, 130) / 100f
+        val d = density.coerceIn(1.5f, 4f)
+        val sizePx = (22f * d * scale).roundToInt().coerceIn(30, 112)
+        val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        canvas.drawColor(Color.TRANSPARENT)
+
+        val strokeW = (1.15f * d * scale).coerceAtLeast(1.8f)
+        val pad = strokeW / 2f + if (textShadowEnabled) 1.5f * d else 0.5f * d
+        val cx = sizePx / 2f
+        val cy = sizePx / 2f
+        val radius = (sizePx / 2f - pad).coerceAtLeast(4f)
+
+        val subtleAlpha = ((bgOpacityPercent.coerceIn(0, 100) * 0.72f / 100f) * 255f).roundToInt().coerceIn(28, 200)
+        val fillColor = if (isLightBg) {
+            Color.argb(subtleAlpha, 255, 252, 240)
+        } else {
+            Color.argb(subtleAlpha, 14, 14, 20)
+        }
+        val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = fillColor
+            style = Paint.Style.FILL
+        }
+        canvas.drawCircle(cx, cy, radius, fillPaint)
+
+        val subtleBorderColor = Color.argb(
+            135,
+            Color.red(accentColorArgb),
+            Color.green(accentColorArgb),
+            Color.blue(accentColorArgb)
+        )
+        val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = subtleBorderColor
+            style = Paint.Style.STROKE
+            strokeWidth = strokeW
+        }
+        canvas.drawCircle(cx, cy, radius, strokePaint)
+
+        val lineColor = Color.argb(
+            205,
+            Color.red(accentColorArgb),
+            Color.green(accentColorArgb),
+            Color.blue(accentColorArgb)
+        )
+        val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = lineColor
+            style = Paint.Style.STROKE
+            strokeWidth = (1.55f * d * scale).coerceAtLeast(2.2f)
+            strokeCap = Paint.Cap.ROUND
+            if (textShadowEnabled) {
+                setShadowLayer(1.6f * d, 0f, 0.8f * d, Color.argb(140, 0, 0, 0))
+            }
+        }
+        val halfW = radius * 0.44f
+        val gapY = radius * 0.34f
+        canvas.drawLine(cx - halfW, cy - gapY, cx + halfW, cy - gapY, linePaint)
+        canvas.drawLine(cx - halfW, cy, cx + halfW, cy, linePaint)
+        canvas.drawLine(cx - halfW, cy + gapY, cx + halfW, cy + gapY, linePaint)
+
+        return bmp
+    }
+
+    /**
+     * 繪製單項計時器／碼錶膠囊旁的「暫停（⏸）／繼續（▶）」迷你圓形控制按鈕 Bitmap。
+     */
+    fun renderToolQuickToggleBitmap(
+        isRunning: Boolean,
+        accentColorArgb: Int,
+        bgOpacityPercent: Int,
+        isLightBg: Boolean,
+        density: Float,
+        scalePercent: Int = 100,
+        textShadowEnabled: Boolean = false
+    ): Bitmap {
+        val scale = scalePercent.coerceIn(80, 130) / 100f
+        val d = density.coerceIn(1.5f, 4f)
+        val sizePx = (22f * d * scale).roundToInt().coerceIn(30, 112)
+        val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        canvas.drawColor(Color.TRANSPARENT)
+
+        val strokeW = (1.3f * d * scale).coerceAtLeast(2f)
+        val pad = strokeW / 2f + if (textShadowEnabled) 1.5f * d else 0.5f * d
+        val cx = sizePx / 2f
+        val cy = sizePx / 2f
+        val radius = (sizePx / 2f - pad).coerceAtLeast(4f)
+
+        val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = resolveToolFillColorArgb(bgOpacityPercent, isLightBg)
+            style = Paint.Style.FILL
+        }
+        canvas.drawCircle(cx, cy, radius, fillPaint)
+
+        val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = accentColorArgb
+            style = Paint.Style.STROKE
+            strokeWidth = strokeW
+            if (textShadowEnabled) {
+                setShadowLayer(2f * d, 0f, 1f * d, Color.argb(140, 0, 0, 0))
+            }
+        }
+        canvas.drawCircle(cx, cy, radius, strokePaint)
+
+        val glyphPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = accentColorArgb
+            style = Paint.Style.FILL
+        }
+
+        if (isRunning) {
+            // 雙豎線暫停圖示
+            val barW = (radius * 0.24f).coerceAtLeast(2.2f)
+            val barH = radius * 0.84f
+            val offsetX = radius * 0.24f
+            val corner = barW * 0.45f
+            canvas.drawRoundRect(
+                RectF(cx - offsetX - barW / 2f, cy - barH / 2f, cx - offsetX + barW / 2f, cy + barH / 2f),
+                corner,
+                corner,
+                glyphPaint
+            )
+            canvas.drawRoundRect(
+                RectF(cx + offsetX - barW / 2f, cy - barH / 2f, cx + offsetX + barW / 2f, cy + barH / 2f),
+                corner,
+                corner,
+                glyphPaint
+            )
+        } else {
+            // 視覺置中三角形播放圖示
+            val triH = radius * 0.86f
+            val triW = triH * 0.82f
+            val shiftX = radius * 0.08f
+            val playPath = Path().apply {
+                moveTo(cx - triW / 2f + shiftX, cy - triH / 2f)
+                lineTo(cx + triW / 2f + shiftX, cy)
+                lineTo(cx - triW / 2f + shiftX, cy + triH / 2f)
+                close()
+            }
+            canvas.drawPath(playPath, glyphPaint)
+        }
+
+        return bmp
+    }
 }

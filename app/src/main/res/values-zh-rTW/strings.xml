@@ -143,7 +143,16 @@
     <string name="widget_editor_title">小工具編輯器</string>
     <string name="widget_editor_save">套用至桌面</string>
     <string name="widget_editor_lock_on">已鎖定（桌面點擊停用）</string>
+    <string name="widget_editor_lock_on_tools">已鎖定（點擊開工具中心・長按可改外觀）</string>
+    <string name="widget_editor_lock_on_app">已鎖定（點擊開全螢幕時鐘・長按可改外觀）</string>
+    <string name="widget_editor_lock_on_disabled">已鎖定（停用點擊・長按可改外觀）</string>
     <string name="widget_editor_lock_off">未鎖定（點擊小工具可編輯）</string>
+    <string name="widget_editor_open_tools_desc">開啟鬧鐘／計時器／碼錶</string>
+    <string name="widget_locked_tap_section_title">鎖定後點擊行為</string>
+    <string name="widget_locked_tap_hint">鎖定後如需重新調整外觀，隨時可長按桌面小工具並點選系統編輯圖示。</string>
+    <string name="widget_locked_tap_open_tools">開啟工具中心（推薦預設）</string>
+    <string name="widget_locked_tap_open_app">開啟全螢幕桌面時鐘</string>
+    <string name="widget_locked_tap_disabled">完全停用（防誤觸）</string>
 
     <!-- Android 12 以下老機型提示視窗 -->
     <string name="legacy_android_dialog_title">舊版 Android 系統相容性提示</string>

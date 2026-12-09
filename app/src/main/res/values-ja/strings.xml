@@ -146,7 +146,16 @@
     <string name="widget_editor_title">ウィジェット編集</string>
     <string name="widget_editor_save">ホーム画面に適用</string>
     <string name="widget_editor_lock_on">ロック中（ホーム画面タップ無効）</string>
+    <string name="widget_editor_lock_on_tools">ロック中（タップでツール・長押しで再編集）</string>
+    <string name="widget_editor_lock_on_app">ロック中（タップで全画面時計・長押しで再編集）</string>
+    <string name="widget_editor_lock_on_disabled">ロック中（タップ無効・長押しで再編集）</string>
     <string name="widget_editor_lock_off">ロック解除（タップして編集）</string>
+    <string name="widget_editor_open_tools_desc">アラーム・タイマー・ストップウォッチを開く</string>
+    <string name="widget_locked_tap_section_title">ロック中のタップ動作</string>
+    <string name="widget_locked_tap_hint">ロック中でもホーム画面のウィジェットを長押しして編集アイコンからいつでも変更できます。</string>
+    <string name="widget_locked_tap_open_tools">ツールセンターを開く（おすすめ）</string>
+    <string name="widget_locked_tap_open_app">全画面デスククロックを開く</string>
+    <string name="widget_locked_tap_disabled">無効（誤タップ防止）</string>
 
     <string name="legacy_android_dialog_title">旧バージョン Android の互換性について</string>
     <string name="legacy_android_dialog_desc">お使いの端末は Android 12 以前のため、新しいシステム API を必要とする一部機能は制限または利用できません：\n\n• 折りたたみ検知：ヒンジ角度とカバー画面の自動切替は Android 11 以降が必要です（通常画面モードで動作します）。\n• 焼き付き防止グリッド：シェーダー処理には Android 13 以降が必要です。\n• パンチホール黒帯切替：切り欠き領域の制御は Android 9.0 以降が必要です。\n• 天気の位置情報：キャッシュされた位置情報のみ使用します。更新されない場合は地図アプリを一度開いてください。</string>

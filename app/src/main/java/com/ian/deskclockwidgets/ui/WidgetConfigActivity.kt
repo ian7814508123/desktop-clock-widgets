@@ -36,6 +36,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
@@ -59,6 +60,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -76,11 +78,14 @@ import com.ian.deskclockwidgets.SideWidgetPager
 import com.ian.deskclockwidgets.UpcomingCalendarEvent
 import com.ian.deskclockwidgets.WeatherInfo
 import com.ian.deskclockwidgets.data.CalendarRepository
+import com.ian.deskclockwidgets.data.ClockToolTab
+import com.ian.deskclockwidgets.data.LockedWidgetTapAction
 import com.ian.deskclockwidgets.data.SmallWidgetContent
 import com.ian.deskclockwidgets.data.WeatherRepository
 import com.ian.deskclockwidgets.data.WidgetInstanceConfig
 import com.ian.deskclockwidgets.data.WidgetPreferencesRepository
 import com.ian.deskclockwidgets.rememberBatteryState
+import com.ian.deskclockwidgets.tools.ToolNotificationManager
 import com.ian.deskclockwidgets.ui.theme.resolveWidgetDynamicPalette
 import com.ian.deskclockwidgets.widget.DeskClockGlanceWidget
 import com.ian.deskclockwidgets.worker.WeatherUpdateWorker
@@ -176,7 +181,7 @@ private fun WidgetGestureEditorScreen(
     var isSettingsOpen by remember { mutableStateOf(false) }
     var editorMode by remember { mutableStateOf(WidgetEditorMode.STYLE_SWITCH) }
     var selectedTarget by remember { mutableStateOf(WidgetEditTarget.GLOBAL) }
-    var previewMultiToolBadge by remember { mutableStateOf(false) }
+    var toolBadgePreviewMode by remember { mutableStateOf(ToolBadgePreviewMode.LIVE_PILL) }
 
     // 依據桌面實際尺寸（直向取 MIN_WIDTH × MAX_HEIGHT，橫向取 MAX_WIDTH × MIN_HEIGHT）精準偵測比例與尺寸層級
     val isDeviceLandscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
@@ -336,16 +341,41 @@ private fun WidgetGestureEditorScreen(
                 )
                 Text(
                     text = if (current.isLocked) {
-                        stringResource(R.string.widget_editor_lock_on)
+                        when (current.lockedTapAction) {
+                            LockedWidgetTapAction.OPEN_TOOLS -> stringResource(R.string.widget_editor_lock_on_tools)
+                            LockedWidgetTapAction.OPEN_CLOCK_APP -> stringResource(R.string.widget_editor_lock_on_app)
+                            LockedWidgetTapAction.DISABLED -> stringResource(R.string.widget_editor_lock_on_disabled)
+                        }
                     } else {
                         stringResource(R.string.widget_editor_lock_off)
                     },
                     color = if (current.isLocked) Color(0xFFE57373) else Color(0xFF81C7D4),
-                    fontSize = 12.sp
+                    fontSize = 11.5.sp
                 )
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // 方案 C：編輯器頂部一鍵直達鬧鐘／計時／碼錶工具中心
+                Surface(
+                    onClick = {
+                        context.startActivity(
+                            ToolNotificationManager.buildOpenToolIntent(context, ClockToolTab.ALARM)
+                        )
+                    },
+                    color = Color(0xFF262630),
+                    shape = CircleShape,
+                    modifier = Modifier.size(44.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_tool_alarm),
+                            contentDescription = stringResource(R.string.widget_editor_open_tools_desc),
+                            tint = Color(0xFF81C7D4),
+                            modifier = Modifier.size(21.dp)
+                        )
+                    }
+                }
+
                 Surface(
                     onClick = { config = current.copy(isLocked = !current.isLocked) },
                     color = if (current.isLocked) Color(0xFFC62828) else Color(0xFF262630),
@@ -522,7 +552,7 @@ private fun WidgetGestureEditorScreen(
                             dynamicPalette = dynamicPalette,
                             selectedTarget = selectedTarget,
                             onSelectTarget = { selectedTarget = it },
-                            previewMultiToolBadge = previewMultiToolBadge
+                            toolBadgePreviewMode = toolBadgePreviewMode
                         )
                     } else {
                         when {
@@ -701,8 +731,8 @@ private fun WidgetGestureEditorScreen(
                     config = current,
                     selectedTarget = selectedTarget,
                     onConfigChange = { config = it },
-                    previewMultiToolBadge = previewMultiToolBadge,
-                    onPreviewMultiToolBadgeChange = { previewMultiToolBadge = it },
+                    toolBadgePreviewMode = toolBadgePreviewMode,
+                    onToolBadgePreviewModeChange = { toolBadgePreviewMode = it },
                     modifier = Modifier.weight(1f, fill = false)
                 )
             }
@@ -862,6 +892,40 @@ private fun WidgetSettingsDialog(
                     checked = config.showCalendar,
                     onCheckedChange = { onConfigChange(config.copy(showCalendar = it)) }
                 )
+
+                // 方案 A：鎖定後點擊行為設定
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = stringResource(R.string.widget_locked_tap_section_title),
+                    color = Color(0xFF81C7D4),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = stringResource(R.string.widget_locked_tap_hint),
+                    color = Color(0xFF9A9AA6),
+                    fontSize = 11.5.sp
+                )
+                listOf(
+                    LockedWidgetTapAction.OPEN_TOOLS to stringResource(R.string.widget_locked_tap_open_tools),
+                    LockedWidgetTapAction.OPEN_CLOCK_APP to stringResource(R.string.widget_locked_tap_open_app),
+                    LockedWidgetTapAction.DISABLED to stringResource(R.string.widget_locked_tap_disabled)
+                ).forEach { (action, label) ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onConfigChange(config.copy(lockedTapAction = action)) }
+                            .padding(vertical = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = config.lockedTapAction == action,
+                            onClick = { onConfigChange(config.copy(lockedTapAction = action)) }
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(text = label, color = Color.White, fontSize = 14.sp)
+                    }
+                }
 
                 Spacer(modifier = Modifier.height(6.dp))
                 Button(
