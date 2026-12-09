@@ -986,22 +986,28 @@ private fun Material3AlarmTimePickerDialog(
     }
 }
 
-@Composable
-private fun weekdayShortLabel(calendarDayOfWeek: Int): String {
+private fun weekdayShortLabelRes(calendarDayOfWeek: Int): Int? {
     return when (calendarDayOfWeek) {
-        Calendar.SUNDAY -> stringResource(R.string.weekday_short_sun)
-        Calendar.MONDAY -> stringResource(R.string.weekday_short_mon)
-        Calendar.TUESDAY -> stringResource(R.string.weekday_short_tue)
-        Calendar.WEDNESDAY -> stringResource(R.string.weekday_short_wed)
-        Calendar.THURSDAY -> stringResource(R.string.weekday_short_thu)
-        Calendar.FRIDAY -> stringResource(R.string.weekday_short_fri)
-        Calendar.SATURDAY -> stringResource(R.string.weekday_short_sat)
-        else -> ""
+        Calendar.SUNDAY -> R.string.weekday_short_sun
+        Calendar.MONDAY -> R.string.weekday_short_mon
+        Calendar.TUESDAY -> R.string.weekday_short_tue
+        Calendar.WEDNESDAY -> R.string.weekday_short_wed
+        Calendar.THURSDAY -> R.string.weekday_short_thu
+        Calendar.FRIDAY -> R.string.weekday_short_fri
+        Calendar.SATURDAY -> R.string.weekday_short_sat
+        else -> null
     }
 }
 
 @Composable
+private fun weekdayShortLabel(calendarDayOfWeek: Int): String {
+    val resId = weekdayShortLabelRes(calendarDayOfWeek) ?: return ""
+    return stringResource(resId)
+}
+
+@Composable
 private fun buildAlarmRepeatSummary(repeatDays: Set<Int>): String {
+    val context = LocalContext.current
     val weekdays = setOf(
         Calendar.MONDAY, Calendar.TUESDAY, Calendar.WEDNESDAY, Calendar.THURSDAY, Calendar.FRIDAY
     )
@@ -1013,7 +1019,8 @@ private fun buildAlarmRepeatSummary(repeatDays: Set<Int>): String {
         repeatDays == weekend -> stringResource(R.string.alarm_repeat_weekend)
         else -> OrderedWeekdays
             .filter { it in repeatDays }
-            .joinToString(" ") { weekdayShortLabel(it) }
+            .mapNotNull { dow -> weekdayShortLabelRes(dow)?.let { context.getString(it) } }
+            .joinToString(" ")
     }
 }
 
