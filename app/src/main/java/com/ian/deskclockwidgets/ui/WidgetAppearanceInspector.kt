@@ -53,6 +53,7 @@ import com.ian.deskclockwidgets.clock.ClockFaceRegistry
 import com.ian.deskclockwidgets.data.ActiveToolKind
 import com.ian.deskclockwidgets.data.AlarmBadgeDisplayMode
 import com.ian.deskclockwidgets.data.SmallWidgetContent
+import com.ian.deskclockwidgets.data.TimerBadgeDisplayMode
 import com.ian.deskclockwidgets.data.ToolBadgeColorMode
 import com.ian.deskclockwidgets.data.UpcomingCalendarEvent
 import com.ian.deskclockwidgets.data.WIDGET_COLOR_DEFAULT
@@ -79,11 +80,12 @@ enum class WidgetEditTarget(val label: String) {
     SIDE_WIDGET("小工具")
 }
 
-enum class ToolBadgePreviewMode {
-    ALARM_PILL,
-    LIVE_PILL,
-    MULTI_ICONS,
-    IDLE_LAUNCHER
+enum class ToolBadgePreviewMode(val label: String) {
+    COMMON("通用"),
+    ALARM("鬧鐘"),
+    TIMER("計時"),
+    STOPWATCH("碼錶"),
+    IDLE_LAUNCHER("空閒")
 }
 
 private data class ColorSwatchOption(
@@ -133,7 +135,7 @@ fun WidgetAppearancePreview(
     dynamicPalette: WidgetDynamicPalette?,
     selectedTarget: WidgetEditTarget,
     onSelectTarget: (WidgetEditTarget) -> Unit,
-    toolBadgePreviewMode: ToolBadgePreviewMode = ToolBadgePreviewMode.LIVE_PILL,
+    toolBadgePreviewMode: ToolBadgePreviewMode = ToolBadgePreviewMode.COMMON,
     modifier: Modifier = Modifier
 ) {
     val showSideOnly = isSmallPreview && config.smallWidgetContent == SmallWidgetContent.SIDE_WIDGET
@@ -437,14 +439,10 @@ private fun AppearanceClockPanePreview(
             ) {
                 when (toolBadgePreviewMode) {
                     ToolBadgePreviewMode.IDLE_LAUNCHER -> {
-                        val launcherAccent = if (
-                            config.toolBadgeColorMode == ToolBadgeColorMode.CUSTOM &&
-                            config.toolBadgeCustomColorArgb != WIDGET_COLOR_DEFAULT
-                        ) {
-                            config.toolBadgeCustomColorArgb
-                        } else {
-                            dateTextColorArgb
-                        }
+                        val launcherAccent = ClockFaceBitmapRenderer.resolveLauncherAccentColorArgb(
+                            config = config,
+                            dateTextColorArgb = dateTextColorArgb
+                        )
                         val launcherBmp = remember(
                             launcherAccent,
                             config.toolBadgeBgOpacity,
@@ -469,10 +467,13 @@ private fun AppearanceClockPanePreview(
                             modifier = Modifier.size((22f * badgeScale).dp)
                         )
                     }
-                    ToolBadgePreviewMode.MULTI_ICONS -> {
+                    ToolBadgePreviewMode.COMMON -> {
                         val icons = remember(
                             config.toolBadgeColorMode,
                             config.toolBadgeCustomColorArgb,
+                            config.alarmBadgeColorArgb,
+                            config.timerBadgeColorArgb,
+                            config.stopwatchBadgeColorArgb,
                             config.toolBadgeBgOpacity,
                             config.toolBadgeScalePercent,
                             config.textShadowEnabled,
@@ -508,21 +509,26 @@ private fun AppearanceClockPanePreview(
                             }
                         }
                     }
-                    ToolBadgePreviewMode.ALARM_PILL,
-                    ToolBadgePreviewMode.LIVE_PILL -> {
-                        val sampleKind = if (toolBadgePreviewMode == ToolBadgePreviewMode.ALARM_PILL) {
-                            ActiveToolKind.ALARM
-                        } else {
-                            ActiveToolKind.STOPWATCH
+                    ToolBadgePreviewMode.ALARM,
+                    ToolBadgePreviewMode.TIMER,
+                    ToolBadgePreviewMode.STOPWATCH -> {
+                        val sampleKind = when (toolBadgePreviewMode) {
+                            ToolBadgePreviewMode.ALARM -> ActiveToolKind.ALARM
+                            ToolBadgePreviewMode.TIMER -> ActiveToolKind.TIMER
+                            else -> ActiveToolKind.STOPWATCH
                         }
                         val sampleLabel = when (sampleKind) {
                             ActiveToolKind.ALARM -> if (config.alarmBadgeDisplayMode == AlarmBadgeDisplayMode.RING_TIME) "07:00" else "-1:30"
-                            else -> "00:30"
+                            ActiveToolKind.TIMER -> if (config.timerBadgeDisplayMode == TimerBadgeDisplayMode.REMAINING) "04:30" else "14:35"
+                            ActiveToolKind.STOPWATCH -> "00:30"
                         }
                         val accent = remember(
                             sampleKind,
                             config.toolBadgeColorMode,
                             config.toolBadgeCustomColorArgb,
+                            config.alarmBadgeColorArgb,
+                            config.timerBadgeColorArgb,
+                            config.stopwatchBadgeColorArgb,
                             dateTextColorArgb
                         ) {
                             ClockFaceBitmapRenderer.resolveToolAccentColorArgb(sampleKind, config, dateTextColorArgb)
@@ -772,7 +778,7 @@ fun WidgetAppearanceInspectorPanel(
     config: WidgetInstanceConfig,
     selectedTarget: WidgetEditTarget,
     onConfigChange: (WidgetInstanceConfig) -> Unit,
-    toolBadgePreviewMode: ToolBadgePreviewMode = ToolBadgePreviewMode.LIVE_PILL,
+    toolBadgePreviewMode: ToolBadgePreviewMode = ToolBadgePreviewMode.COMMON,
     onToolBadgePreviewModeChange: (ToolBadgePreviewMode) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -1065,13 +1071,6 @@ private fun DateBatteryAppearanceSection(
         valueRange = 80f..140f,
         onValueChange = { onConfigChange(config.copy(dateScalePercent = it.roundToInt().coerceIn(80, 140))) }
     )
-
-    InspectorSwitchRow(
-        title = "文字對比陰影",
-        subtitle = "在淺色桌布上避免日期與電量看不清楚",
-        checked = config.textShadowEnabled,
-        onCheckedChange = { onConfigChange(config.copy(textShadowEnabled = it)) }
-    )
 }
 
 @Composable
@@ -1141,9 +1140,14 @@ private fun ToolStatusAppearanceSection(
                     showToolStatusBadge = true,
                     toolBadgeColorMode = ToolBadgeColorMode.SEMANTIC,
                     toolBadgeCustomColorArgb = WIDGET_COLOR_DEFAULT,
+                    alarmBadgeColorArgb = WIDGET_COLOR_DEFAULT,
+                    timerBadgeColorArgb = WIDGET_COLOR_DEFAULT,
+                    stopwatchBadgeColorArgb = WIDGET_COLOR_DEFAULT,
+                    launcherBadgeColorArgb = WIDGET_COLOR_DEFAULT,
                     toolBadgeBgOpacity = 35,
                     toolBadgeScalePercent = 100,
                     alarmBadgeDisplayMode = AlarmBadgeDisplayMode.RING_TIME,
+                    timerBadgeDisplayMode = TimerBadgeDisplayMode.REMAINING,
                     alwaysShowToolLauncher = false,
                     enableWidgetQuickToggle = true
                 )
@@ -1159,87 +1163,165 @@ private fun ToolStatusAppearanceSection(
     )
 
     if (config.showToolStatusBadge) {
-        // 預覽模式切換（方便在編輯器中直接檢視鬧鐘／計時快捷／多項收合／空閒入口）
+        // 5 分頁情境分組（同時切換上方即時預覽與下方對應設定，避免單一清單過長）
         InspectorSegmentedRow(
-            label = "預覽形態",
-            options = listOf(
-                ToolBadgePreviewMode.ALARM_PILL to "鬧鐘",
-                ToolBadgePreviewMode.LIVE_PILL to "計時",
-                ToolBadgePreviewMode.MULTI_ICONS to "多項",
-                ToolBadgePreviewMode.IDLE_LAUNCHER to "空閒"
-            ),
+            label = "設定分組與預覽",
+            options = ToolBadgePreviewMode.entries.map { it to it.label },
             selected = toolBadgePreviewMode,
             onSelect = onToolBadgePreviewModeChange
         )
 
-        InspectorSwitchRow(
-            title = "無運作時常駐微縮入口 (☰)",
-            subtitle = "0 項運作時右下角保留低調快捷鈕直達工具中心（2×1 自動隱藏）",
-            checked = config.alwaysShowToolLauncher,
-            onCheckedChange = { enabled ->
-                onConfigChange(config.copy(alwaysShowToolLauncher = enabled))
-                if (enabled) onToolBadgePreviewModeChange(ToolBadgePreviewMode.IDLE_LAUNCHER)
+        when (toolBadgePreviewMode) {
+            ToolBadgePreviewMode.COMMON -> {
+                InspectorSegmentedRow(
+                    label = "配色模式",
+                    options = listOf(
+                        ToolBadgeColorMode.SEMANTIC to "區分色",
+                        ToolBadgeColorMode.FOLLOW_TEXT to "跟隨日期",
+                        ToolBadgeColorMode.CUSTOM to "個別自訂"
+                    ),
+                    selected = config.toolBadgeColorMode,
+                    onSelect = { onConfigChange(config.copy(toolBadgeColorMode = it)) }
+                )
+
+                InspectorSliderRow(
+                    label = "底板不透明度",
+                    valueText = "${config.toolBadgeBgOpacity}%",
+                    value = config.toolBadgeBgOpacity.toFloat(),
+                    valueRange = 0f..100f,
+                    onValueChange = { onConfigChange(config.copy(toolBadgeBgOpacity = it.roundToInt().coerceIn(0, 100))) }
+                )
+
+                InspectorSliderRow(
+                    label = "膠囊與圖示大小",
+                    valueText = "${config.toolBadgeScalePercent}%",
+                    value = config.toolBadgeScalePercent.toFloat(),
+                    valueRange = 80f..130f,
+                    onValueChange = { onConfigChange(config.copy(toolBadgeScalePercent = it.roundToInt().coerceIn(80, 130))) }
+                )
             }
-        )
 
-        InspectorSwitchRow(
-            title = "桌面直接暫停／繼續",
-            subtitle = "單一計時器或碼錶運作時，膠囊旁顯示快捷鈕免開 APP 操作",
-            checked = config.enableWidgetQuickToggle,
-            onCheckedChange = { enabled ->
-                onConfigChange(config.copy(enableWidgetQuickToggle = enabled))
-                onToolBadgePreviewModeChange(ToolBadgePreviewMode.LIVE_PILL)
+            ToolBadgePreviewMode.ALARM -> {
+                InspectorSegmentedRow(
+                    label = "鬧鐘膠囊顯示方式",
+                    options = listOf(
+                        AlarmBadgeDisplayMode.RING_TIME to "響鈴時間 (07:00)",
+                        AlarmBadgeDisplayMode.REMAINING to "剩餘時間 (-1:30)"
+                    ),
+                    selected = config.alarmBadgeDisplayMode,
+                    onSelect = { onConfigChange(config.copy(alarmBadgeDisplayMode = it)) }
+                )
+
+                ColorSwatchRow(
+                    label = "鬧鐘按鈕顏色",
+                    swatches = ForegroundSwatches,
+                    selectedArgb = if (config.toolBadgeColorMode == ToolBadgeColorMode.CUSTOM) {
+                        config.alarmBadgeColorArgb
+                    } else {
+                        WIDGET_COLOR_DEFAULT
+                    },
+                    onSelect = { picked ->
+                        onConfigChange(
+                            config.copy(
+                                toolBadgeColorMode = if (picked != WIDGET_COLOR_DEFAULT) ToolBadgeColorMode.CUSTOM else config.toolBadgeColorMode,
+                                alarmBadgeColorArgb = picked
+                            )
+                        )
+                    }
+                )
             }
-        )
 
-        InspectorSegmentedRow(
-            label = "配色模式",
-            options = listOf(
-                ToolBadgeColorMode.SEMANTIC to "區分色",
-                ToolBadgeColorMode.FOLLOW_TEXT to "跟隨日期",
-                ToolBadgeColorMode.CUSTOM to "自訂色"
-            ),
-            selected = config.toolBadgeColorMode,
-            onSelect = { onConfigChange(config.copy(toolBadgeColorMode = it)) }
-        )
+            ToolBadgePreviewMode.TIMER -> {
+                InspectorSegmentedRow(
+                    label = "計時器膠囊顯示方式",
+                    options = listOf(
+                        TimerBadgeDisplayMode.REMAINING to "剩餘倒數 (04:30)",
+                        TimerBadgeDisplayMode.END_TIME to "結束時間 (14:35)"
+                    ),
+                    selected = config.timerBadgeDisplayMode,
+                    onSelect = { onConfigChange(config.copy(timerBadgeDisplayMode = it)) }
+                )
 
-        if (config.toolBadgeColorMode == ToolBadgeColorMode.CUSTOM) {
-            ColorSwatchRow(
-                label = "自訂狀態顏色",
-                swatches = ForegroundSwatches,
-                selectedArgb = config.toolBadgeCustomColorArgb,
-                onSelect = { onConfigChange(config.copy(toolBadgeCustomColorArgb = it)) }
-            )
+                InspectorSwitchRow(
+                    title = "桌面直接暫停／繼續",
+                    subtitle = "單一計時器或碼錶運作時，膠囊旁顯示快捷鈕免開 APP 操作",
+                    checked = config.enableWidgetQuickToggle,
+                    onCheckedChange = { onConfigChange(config.copy(enableWidgetQuickToggle = it)) }
+                )
+
+                ColorSwatchRow(
+                    label = "計時按鈕顏色",
+                    swatches = ForegroundSwatches,
+                    selectedArgb = if (config.toolBadgeColorMode == ToolBadgeColorMode.CUSTOM) {
+                        config.timerBadgeColorArgb
+                    } else {
+                        WIDGET_COLOR_DEFAULT
+                    },
+                    onSelect = { picked ->
+                        onConfigChange(
+                            config.copy(
+                                toolBadgeColorMode = if (picked != WIDGET_COLOR_DEFAULT) ToolBadgeColorMode.CUSTOM else config.toolBadgeColorMode,
+                                timerBadgeColorArgb = picked
+                            )
+                        )
+                    }
+                )
+            }
+
+            ToolBadgePreviewMode.STOPWATCH -> {
+                InspectorSwitchRow(
+                    title = "桌面直接暫停／繼續",
+                    subtitle = "單一計時器或碼錶運作時，膠囊旁顯示快捷鈕免開 APP 操作",
+                    checked = config.enableWidgetQuickToggle,
+                    onCheckedChange = { onConfigChange(config.copy(enableWidgetQuickToggle = it)) }
+                )
+
+                ColorSwatchRow(
+                    label = "碼錶按鈕顏色",
+                    swatches = ForegroundSwatches,
+                    selectedArgb = if (config.toolBadgeColorMode == ToolBadgeColorMode.CUSTOM) {
+                        config.stopwatchBadgeColorArgb
+                    } else {
+                        WIDGET_COLOR_DEFAULT
+                    },
+                    onSelect = { picked ->
+                        onConfigChange(
+                            config.copy(
+                                toolBadgeColorMode = if (picked != WIDGET_COLOR_DEFAULT) ToolBadgeColorMode.CUSTOM else config.toolBadgeColorMode,
+                                stopwatchBadgeColorArgb = picked
+                            )
+                        )
+                    }
+                )
+            }
+
+            ToolBadgePreviewMode.IDLE_LAUNCHER -> {
+                InspectorSwitchRow(
+                    title = "無運作時常駐微縮入口 (☰)",
+                    subtitle = "0 項運作時右下角保留低調快捷鈕直達工具中心（2×1 自動隱藏）",
+                    checked = config.alwaysShowToolLauncher,
+                    onCheckedChange = { onConfigChange(config.copy(alwaysShowToolLauncher = it)) }
+                )
+
+                ColorSwatchRow(
+                    label = "空閒按鈕顏色",
+                    swatches = ForegroundSwatches,
+                    selectedArgb = if (config.toolBadgeColorMode == ToolBadgeColorMode.CUSTOM) {
+                        config.launcherBadgeColorArgb
+                    } else {
+                        WIDGET_COLOR_DEFAULT
+                    },
+                    onSelect = { picked ->
+                        onConfigChange(
+                            config.copy(
+                                toolBadgeColorMode = if (picked != WIDGET_COLOR_DEFAULT) ToolBadgeColorMode.CUSTOM else config.toolBadgeColorMode,
+                                launcherBadgeColorArgb = picked
+                            )
+                        )
+                    }
+                )
+            }
         }
-
-        InspectorSliderRow(
-            label = "底板不透明度",
-            valueText = "${config.toolBadgeBgOpacity}%",
-            value = config.toolBadgeBgOpacity.toFloat(),
-            valueRange = 0f..100f,
-            onValueChange = { onConfigChange(config.copy(toolBadgeBgOpacity = it.roundToInt().coerceIn(0, 100))) }
-        )
-
-        InspectorSliderRow(
-            label = "膠囊與圖示大小",
-            valueText = "${config.toolBadgeScalePercent}%",
-            value = config.toolBadgeScalePercent.toFloat(),
-            valueRange = 80f..130f,
-            onValueChange = { onConfigChange(config.copy(toolBadgeScalePercent = it.roundToInt().coerceIn(80, 130))) }
-        )
-
-        InspectorSegmentedRow(
-            label = "鬧鐘膠囊顯示方式",
-            options = listOf(
-                AlarmBadgeDisplayMode.RING_TIME to "響鈴時間 (07:00)",
-                AlarmBadgeDisplayMode.REMAINING to "剩餘時間 (-1:30)"
-            ),
-            selected = config.alarmBadgeDisplayMode,
-            onSelect = { mode ->
-                onConfigChange(config.copy(alarmBadgeDisplayMode = mode))
-                onToolBadgePreviewModeChange(ToolBadgePreviewMode.ALARM_PILL)
-            }
-        )
     }
 }
 

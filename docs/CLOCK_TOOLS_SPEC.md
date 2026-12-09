@@ -240,3 +240,10 @@ flowchart LR
 #### 採用組合（Phase 4 已實作）
 已採用並完成實作 **「方案 A（鎖定後預設支援點時鐘開啟工具中心，並提示長按可改外觀）＋ 方案 B（可選常駐微縮入口 & 桌面膠囊直接暫停／繼續）＋ 方案 C（編輯器頂部一鍵跳工具）」**：
 - [x] 已補齊 `WidgetInstanceConfig` 欄位（`lockedTapAction`、`alwaysShowToolLauncher`、`enableWidgetQuickToggle`）、`WidgetPreferencesRepository` 持久化、Glance `ToggleWidgetToolAction`（`ActionCallback`）與編輯器／設定頁／外觀預覽整合。
+
+## 優化小工具編輯器（已完成）
+
+- [x] **移除重複陰影開關**：移除「日期與電量」中的重複「文字對比陰影」，統一保留於「底板」全域控制。
+- [x] **工具狀態 5 分頁情境分組與預覽連動**（`通用`／`鬧鐘`／`計時`／`碼錶`／`空閒`）：
+  - **個別自訂配色**：四種按鈕（鬧鐘／計時／碼錶／空閒）新增獨立自訂色欄位（`alarmBadgeColorArgb`、`timerBadgeColorArgb`、`stopwatchBadgeColorArgb`、`launcherBadgeColorArgb`），於各自分頁挑選即自動套用並即時預覽。
+  - **設定情境分組與計時器顯示模式**：`通用` 集中配色模式／透明度／縮放；`鬧鐘` 與 `計時` 各自獨立設定膠囊顯示方式（新增 `TimerBadgeDisplayMode`：`剩餘倒數 04:30`／`結束時間 14:35`）；`計時`／`碼錶` 提供桌面暫停繼續開關；`空閒` 管理常駐微縮入口 (`☰`)。

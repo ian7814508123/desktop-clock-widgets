@@ -838,7 +838,7 @@ object ClockFaceBitmapRenderer {
     }
 
     /**
-     * 解析工具狀態膠囊／Icon 的前景與框線色（支援語意區分色／跟隨日期文字色／自訂調色盤）。
+     * 解析工具狀態膠囊／Icon 的前景與框線色（支援語意區分色／跟隨日期文字色／四項獨立自訂色）。
      */
     fun resolveToolAccentColorArgb(
         kind: ActiveToolKind,
@@ -849,9 +849,33 @@ object ClockFaceBitmapRenderer {
             ToolBadgeColorMode.SEMANTIC -> kind.semanticColorArgb
             ToolBadgeColorMode.FOLLOW_TEXT -> dateTextColorArgb
             ToolBadgeColorMode.CUSTOM -> {
-                config.toolBadgeCustomColorArgb.takeIf { it != WIDGET_COLOR_DEFAULT }
+                val perToolColor = when (kind) {
+                    ActiveToolKind.ALARM -> config.alarmBadgeColorArgb
+                    ActiveToolKind.TIMER -> config.timerBadgeColorArgb
+                    ActiveToolKind.STOPWATCH -> config.stopwatchBadgeColorArgb
+                }
+                perToolColor.takeIf { it != WIDGET_COLOR_DEFAULT }
+                    ?: config.toolBadgeCustomColorArgb.takeIf { it != WIDGET_COLOR_DEFAULT }
                     ?: kind.semanticColorArgb
             }
+        }
+    }
+
+    /**
+     * 解析 0 項工具運作時右下角「空閒微縮入口 (☰)」的前景與框線色。
+     */
+    fun resolveLauncherAccentColorArgb(
+        config: WidgetInstanceConfig,
+        dateTextColorArgb: Int
+    ): Int {
+        return when (config.toolBadgeColorMode) {
+            ToolBadgeColorMode.CUSTOM -> {
+                config.launcherBadgeColorArgb.takeIf { it != WIDGET_COLOR_DEFAULT }
+                    ?: config.toolBadgeCustomColorArgb.takeIf { it != WIDGET_COLOR_DEFAULT }
+                    ?: dateTextColorArgb
+            }
+            ToolBadgeColorMode.SEMANTIC,
+            ToolBadgeColorMode.FOLLOW_TEXT -> dateTextColorArgb
         }
     }
 
