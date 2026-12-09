@@ -155,4 +155,118 @@
     <string name="pref_burn_in_unsupported">需 Android 13 以上系统方可支持</string>
     <string name="pref_cutout_unsupported">需 Android 9.0 以上系统方可支持</string>
 
+    <!-- 汉堡菜单工具中心 -->
+    <string name="tool_tab_alarm">闹钟</string>
+    <string name="tool_tab_timer">计时器</string>
+    <string name="tool_tab_stopwatch">秒表</string>
+    <string name="tool_tab_settings">设置</string>
+    <string name="tool_coming_soon_phase2">将于 Phase 2 推出</string>
+    <string name="tool_coming_soon_phase3">将于 Phase 3 推出</string>
+    <string name="tool_alarm_placeholder_desc">将支持多组闹钟、星期重复、系统铃声选择、响铃前 30 分钟预告通知与锁屏全屏响铃。</string>
+    <string name="tool_timer_placeholder_desc">将支持多组独立倒计时、圆形进度环、+1 分钟快捷加时与通知栏实时倒计时控制。</string>
+
+    <!-- 秒表 -->
+    <string name="stopwatch_action_start">开始</string>
+    <string name="stopwatch_action_stop">停止</string>
+    <string name="stopwatch_action_pause">暂停</string>
+    <string name="stopwatch_action_reset">重置</string>
+    <string name="stopwatch_action_lap">计次</string>
+    <string name="stopwatch_notif_running">计时中</string>
+    <string name="stopwatch_notif_paused">已暂停</string>
+    <string name="stopwatch_notif_lap_count">已记录 %1$d 圈</string>
+    <string name="stopwatch_lap_header_index">圈次</string>
+    <string name="stopwatch_lap_header_split">单圈耗时</string>
+    <string name="stopwatch_lap_header_total">累计时间</string>
+    <string name="stopwatch_laps_empty">计时中点击“计次”即可记录分段耗时</string>
+    <string name="stopwatch_notif_perm_hint">允许通知权限即可在通知栏直接控制秒表与查看进度</string>
+    <string name="stopwatch_notif_perm_allow">前往开启</string>
+
+    <!-- 通知渠道 -->
+    <string name="notif_channel_ringing_name">闹钟与计时器响铃</string>
+    <string name="notif_channel_ringing_desc">闹钟与倒计时到点时的高优先级响铃通知</string>
+    <string name="notif_channel_upcoming_name">即将响铃预告</string>
+    <string name="notif_channel_upcoming_desc">闹钟响铃前 30 分钟的静音预告与提前关闭按钮</string>
+    <string name="notif_channel_ongoing_name">进行中的秒表与计时器</string>
+    <string name="notif_channel_ongoing_desc">显示秒表与计时器的实时状态与快捷控制按钮</string>
+
+    <!-- 设置：闹钟、通知与声音 -->
+    <string name="pref_tools_section_title">闹钟、通知与声音</string>
+    <string name="pref_notif_perm_title">通知权限</string>
+    <string name="pref_notif_perm_granted">已授权 — 可在通知栏实时控制秒表与查看闹钟预告</string>
+    <string name="pref_notif_perm_denied">尚未授权 — 点击开启通知栏状态与快捷控制</string>
+    <string name="pref_exact_alarm_title">精准闹钟权限</string>
+    <string name="pref_exact_alarm_granted">已授权 — 确保计时器与桌面时钟准时更新</string>
+    <string name="pref_exact_alarm_denied">尚未授权 — 点击允许系统精准排程</string>
+    <string name="pref_fullscreen_intent_title">锁屏全屏响铃权限</string>
+    <string name="pref_fullscreen_intent_granted">已授权 — 锁屏状态下可直接显示全屏响铃界面</string>
+    <string name="pref_fullscreen_intent_denied">尚未授权 — 点击前往系统设置开启</string>
+    <string name="pref_perm_action_grant">授权</string>
+    <string name="pref_perm_action_settings">系统设置</string>
+    <string name="pref_tool_vibrate_title">闹钟与计时器默认震动</string>
+    <string name="pref_tool_vibrate_desc">新建闹钟或计时器到点时的默认震动开关</string>
+
+    <!-- 计时器 -->
+    <string name="timer_action_start">开始</string>
+    <string name="timer_action_pause">暂停</string>
+    <string name="timer_action_resume">继续</string>
+    <string name="timer_action_stop">停止</string>
+    <string name="timer_action_reset">重置</string>
+    <string name="timer_action_add_one_min">+1 分钟</string>
+    <string name="timer_action_add_new">新建计时器</string>
+    <string name="timer_notif_running">倒计时中</string>
+    <string name="timer_notif_paused">已暂停</string>
+    <string name="timer_notif_perm_hint">允许通知权限即可在通知栏实时控制倒计时与接收提醒</string>
+    <string name="timer_ringing_title">计时器时间到</string>
+    <string name="timer_ringing_desc">倒计时已结束</string>
+    <string name="timer_ringing_multi_desc">另有 %1$d 组计时器已到点</string>
+    <string name="timer_preset_min">%1$d 分</string>
+    <string name="timer_label_placeholder">计时器名称（选填）</string>
+    <string name="timer_default_label">计时器</string>
+    <string name="timer_active_count">共 %1$d 组计时器</string>
+    <string name="timer_rename_title">编辑计时器名称</string>
+
+    <!-- 闹钟 -->
+    <string name="alarm_empty_title">尚未设置闹钟</string>
+    <string name="alarm_empty_desc">点击右下角 + 按钮即可创建第一组闹钟。</string>
+    <string name="alarm_notif_perm_hint">允许通知权限即可在响铃前 30 分钟接收预告与锁屏响铃提醒</string>
+    <string name="alarm_upcoming_title">即将响铃</string>
+    <string name="alarm_action_dismiss_early">提前关闭</string>
+    <string name="alarm_action_snooze">贪睡</string>
+    <string name="alarm_action_snooze_minutes">贪睡（%1$d 分）</string>
+    <string name="alarm_action_dismiss">关闭</string>
+    <string name="alarm_action_delete">删除</string>
+    <string name="alarm_action_save">保存</string>
+    <string name="alarm_tap_change_time">点击修改</string>
+    <string name="alarm_label_field">闹钟名称</string>
+    <string name="alarm_ringtone_title">音效与铃声</string>
+    <string name="alarm_ringtone_default">系统默认铃声</string>
+    <string name="alarm_ringtone_silent">静音</string>
+    <string name="alarm_vibrate_title">震动</string>
+    <string name="alarm_pause_section_title">暂停闹钟／跳过响铃</string>
+    <string name="alarm_pause_skip_next">跳过下一次</string>
+    <string name="alarm_pause_days">暂停 %1$d 天</string>
+    <string name="alarm_pause_resume">恢复闹钟</string>
+    <string name="alarm_badge_snoozed">贪睡至 %1$s</string>
+    <string name="alarm_badge_paused_until">暂停至 %1$s</string>
+    <string name="alarm_time_picker_title">设置闹钟时间</string>
+    <string name="alarm_picker_mode_keyboard">键盘输入</string>
+    <string name="alarm_picker_mode_dial">表盘选时</string>
+    <string name="alarm_repeat_once">仅一次</string>
+    <string name="alarm_repeat_daily">每天</string>
+    <string name="alarm_repeat_weekdays">周一至周五</string>
+    <string name="alarm_repeat_weekend">周末</string>
+    <string name="weekday_short_sun">日</string>
+    <string name="weekday_short_mon">一</string>
+    <string name="weekday_short_tue">二</string>
+    <string name="weekday_short_wed">三</string>
+    <string name="weekday_short_thu">四</string>
+    <string name="weekday_short_fri">五</string>
+    <string name="weekday_short_sat">六</string>
+    <string name="pref_default_alarm_ringtone">默认闹钟铃声</string>
+    <string name="pref_default_timer_ringtone">默认计时器铃声</string>
+    <string name="pref_snooze_duration_title">贪睡时长</string>
+    <string name="pref_gradual_volume_title">渐强音量秒数</string>
+    <string name="pref_gradual_volume_off">关闭</string>
+    <string name="pref_gradual_volume_sec">%1$d 秒</string>
+
 </resources>

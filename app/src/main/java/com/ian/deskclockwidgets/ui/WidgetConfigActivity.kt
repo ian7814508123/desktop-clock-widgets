@@ -176,6 +176,7 @@ private fun WidgetGestureEditorScreen(
     var isSettingsOpen by remember { mutableStateOf(false) }
     var editorMode by remember { mutableStateOf(WidgetEditorMode.STYLE_SWITCH) }
     var selectedTarget by remember { mutableStateOf(WidgetEditTarget.GLOBAL) }
+    var previewMultiToolBadge by remember { mutableStateOf(false) }
 
     // 依據桌面實際尺寸（直向取 MIN_WIDTH × MAX_HEIGHT，橫向取 MAX_WIDTH × MIN_HEIGHT）精準偵測比例與尺寸層級
     val isDeviceLandscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
@@ -399,6 +400,7 @@ private fun WidgetGestureEditorScreen(
                 val hasDateOrBattery = hasClock && ((current.showCornerDate && !isCompact) || (current.showBattery && previewTier != "2x1"))
                 if (hasClock) add(WidgetEditTarget.CLOCK)
                 if (hasDateOrBattery) add(WidgetEditTarget.DATE)
+                if (hasClock && previewTier != "2x1") add(WidgetEditTarget.TOOL_STATUS)
                 if (hasSide) add(WidgetEditTarget.SIDE_WIDGET)
             }
         }
@@ -519,7 +521,8 @@ private fun WidgetGestureEditorScreen(
                             calendarEvents = if (current.showCalendar) previewDataEvents else emptyList(),
                             dynamicPalette = dynamicPalette,
                             selectedTarget = selectedTarget,
-                            onSelectTarget = { selectedTarget = it }
+                            onSelectTarget = { selectedTarget = it },
+                            previewMultiToolBadge = previewMultiToolBadge
                         )
                     } else {
                         when {
@@ -698,6 +701,8 @@ private fun WidgetGestureEditorScreen(
                     config = current,
                     selectedTarget = selectedTarget,
                     onConfigChange = { config = it },
+                    previewMultiToolBadge = previewMultiToolBadge,
+                    onPreviewMultiToolBadgeChange = { previewMultiToolBadge = it },
                     modifier = Modifier.weight(1f, fill = false)
                 )
             }

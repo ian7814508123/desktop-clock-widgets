@@ -50,7 +50,10 @@ import com.ian.deskclockwidgets.BatteryState
 import com.ian.deskclockwidgets.ClockLayoutMode
 import com.ian.deskclockwidgets.clock.ClockCategory
 import com.ian.deskclockwidgets.clock.ClockFaceRegistry
+import com.ian.deskclockwidgets.data.ActiveToolKind
+import com.ian.deskclockwidgets.data.AlarmBadgeDisplayMode
 import com.ian.deskclockwidgets.data.SmallWidgetContent
+import com.ian.deskclockwidgets.data.ToolBadgeColorMode
 import com.ian.deskclockwidgets.data.UpcomingCalendarEvent
 import com.ian.deskclockwidgets.data.WIDGET_COLOR_DEFAULT
 import com.ian.deskclockwidgets.data.WeatherInfo
@@ -72,6 +75,7 @@ enum class WidgetEditTarget(val label: String) {
     GLOBAL("底板"),
     CLOCK("時鐘"),
     DATE("日期與電量"),
+    TOOL_STATUS("工具狀態"),
     SIDE_WIDGET("小工具")
 }
 
@@ -122,6 +126,7 @@ fun WidgetAppearancePreview(
     dynamicPalette: WidgetDynamicPalette?,
     selectedTarget: WidgetEditTarget,
     onSelectTarget: (WidgetEditTarget) -> Unit,
+    previewMultiToolBadge: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val showSideOnly = isSmallPreview && config.smallWidgetContent == SmallWidgetContent.SIDE_WIDGET
@@ -129,6 +134,7 @@ fun WidgetAppearancePreview(
     val isCompact = previewTier == "2x1" || previewTier == "4x1"
     val showCornerDate = config.showCornerDate && !isCompact
     val showBattery = config.showBattery && previewTier != "2x1"
+    val showToolStatus = config.showToolStatusBadge && previewTier != "2x1"
 
     Box(
         modifier = modifier
@@ -157,6 +163,8 @@ fun WidgetAppearancePreview(
                     dynamicPalette = dynamicPalette,
                     showCornerDate = showCornerDate,
                     showBattery = showBattery,
+                    showToolStatus = showToolStatus,
+                    previewMultiToolBadge = previewMultiToolBadge,
                     selectedTarget = selectedTarget,
                     onSelectTarget = onSelectTarget,
                     modifier = Modifier
@@ -175,6 +183,8 @@ fun WidgetAppearancePreview(
                         dynamicPalette = dynamicPalette,
                         showCornerDate = showCornerDate,
                         showBattery = showBattery,
+                        showToolStatus = showToolStatus,
+                        previewMultiToolBadge = previewMultiToolBadge,
                         selectedTarget = selectedTarget,
                         onSelectTarget = onSelectTarget,
                         modifier = Modifier
@@ -221,6 +231,8 @@ fun WidgetAppearancePreview(
                         dynamicPalette = dynamicPalette,
                         showCornerDate = showCornerDate,
                         showBattery = showBattery,
+                        showToolStatus = showToolStatus,
+                        previewMultiToolBadge = previewMultiToolBadge,
                         selectedTarget = selectedTarget,
                         onSelectTarget = onSelectTarget,
                         modifier = Modifier
@@ -241,6 +253,8 @@ private fun AppearanceClockPanePreview(
     dynamicPalette: WidgetDynamicPalette?,
     showCornerDate: Boolean,
     showBattery: Boolean,
+    showToolStatus: Boolean,
+    previewMultiToolBadge: Boolean,
     selectedTarget: WidgetEditTarget,
     onSelectTarget: (WidgetEditTarget) -> Unit,
     modifier: Modifier = Modifier
@@ -272,6 +286,7 @@ private fun AppearanceClockPanePreview(
 
     val clockSelected = selectedTarget == WidgetEditTarget.CLOCK
     val dateSelected = selectedTarget == WidgetEditTarget.DATE
+    val toolStatusSelected = selectedTarget == WidgetEditTarget.TOOL_STATUS
 
     BoxWithConstraints(
         modifier = modifier
@@ -394,6 +409,101 @@ private fun AppearanceClockPanePreview(
                     contentScale = ContentScale.Fit,
                     modifier = Modifier.height((18f * dateScale).dp)
                 )
+            }
+        }
+
+        if (showToolStatus) {
+            val badgeScale = config.toolBadgeScalePercent.coerceIn(80, 130) / 100f
+            val isLightBg = isLightAnalog && bgAlpha >= 0.45f
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 6.dp, bottom = 4.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .border(
+                        width = if (toolStatusSelected) 1.5.dp else 0.dp,
+                        color = if (toolStatusSelected) Color(0xFFFFD166) else Color.Transparent,
+                        shape = RoundedCornerShape(14.dp)
+                    )
+                    .clickable { onSelectTarget(WidgetEditTarget.TOOL_STATUS) }
+                    .padding(2.dp)
+            ) {
+                if (previewMultiToolBadge) {
+                    val icons = remember(
+                        config.toolBadgeColorMode,
+                        config.toolBadgeCustomColorArgb,
+                        config.toolBadgeBgOpacity,
+                        config.toolBadgeScalePercent,
+                        config.textShadowEnabled,
+                        dateTextColorArgb,
+                        isLightBg,
+                        density
+                    ) {
+                        listOf(ActiveToolKind.ALARM, ActiveToolKind.TIMER, ActiveToolKind.STOPWATCH).map { kind ->
+                            val accent = ClockFaceBitmapRenderer.resolveToolAccentColorArgb(kind, config, dateTextColorArgb)
+                            ClockFaceBitmapRenderer.renderToolCircleIconBitmap(
+                                context = context,
+                                kind = kind,
+                                accentColorArgb = accent,
+                                bgOpacityPercent = config.toolBadgeBgOpacity,
+                                isLightBg = isLightBg,
+                                density = density,
+                                scalePercent = config.toolBadgeScalePercent,
+                                textShadowEnabled = config.textShadowEnabled
+                            )
+                        }
+                    }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        icons.forEach { iconBmp ->
+                            Image(
+                                bitmap = iconBmp.asImageBitmap(),
+                                contentDescription = "Tool Icon Preview",
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.size((24f * badgeScale).dp)
+                            )
+                        }
+                    }
+                } else {
+                    val sampleKind = if (toolStatusSelected) ActiveToolKind.ALARM else ActiveToolKind.STOPWATCH
+                    val sampleLabel = when (sampleKind) {
+                        ActiveToolKind.ALARM -> if (config.alarmBadgeDisplayMode == AlarmBadgeDisplayMode.RING_TIME) "07:00" else "-1:30"
+                        else -> "00:30"
+                    }
+                    val pillBmp = remember(
+                        sampleKind,
+                        sampleLabel,
+                        config.toolBadgeColorMode,
+                        config.toolBadgeCustomColorArgb,
+                        config.toolBadgeBgOpacity,
+                        config.toolBadgeScalePercent,
+                        config.textShadowEnabled,
+                        dateTextColorArgb,
+                        isLightBg,
+                        density
+                    ) {
+                        val accent = ClockFaceBitmapRenderer.resolveToolAccentColorArgb(sampleKind, config, dateTextColorArgb)
+                        ClockFaceBitmapRenderer.renderToolStatusPillBitmap(
+                            context = context,
+                            kind = sampleKind,
+                            labelText = sampleLabel,
+                            accentColorArgb = accent,
+                            bgOpacityPercent = config.toolBadgeBgOpacity,
+                            isLightBg = isLightBg,
+                            density = density,
+                            scalePercent = config.toolBadgeScalePercent,
+                            textShadowEnabled = config.textShadowEnabled
+                        )
+                    }
+                    Image(
+                        bitmap = pillBmp.asImageBitmap(),
+                        contentDescription = "Tool Pill Preview",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.height((22f * badgeScale).dp)
+                    )
+                }
             }
         }
     }
@@ -572,6 +682,8 @@ fun WidgetAppearanceInspectorPanel(
     config: WidgetInstanceConfig,
     selectedTarget: WidgetEditTarget,
     onConfigChange: (WidgetInstanceConfig) -> Unit,
+    previewMultiToolBadge: Boolean = false,
+    onPreviewMultiToolBadgeChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Surface(
@@ -590,6 +702,12 @@ fun WidgetAppearanceInspectorPanel(
                 WidgetEditTarget.GLOBAL -> GlobalAppearanceSection(config, onConfigChange)
                 WidgetEditTarget.CLOCK -> ClockAppearanceSection(config, onConfigChange)
                 WidgetEditTarget.DATE -> DateBatteryAppearanceSection(config, onConfigChange)
+                WidgetEditTarget.TOOL_STATUS -> ToolStatusAppearanceSection(
+                    config = config,
+                    onConfigChange = onConfigChange,
+                    previewMultiToolBadge = previewMultiToolBadge,
+                    onPreviewMultiToolBadgeChange = onPreviewMultiToolBadgeChange
+                )
                 WidgetEditTarget.SIDE_WIDGET -> SideWidgetAppearanceSection(config, onConfigChange)
             }
         }
@@ -916,6 +1034,141 @@ private fun SideWidgetAppearanceSection(
         valueRange = 80f..120f,
         onValueChange = { onConfigChange(config.copy(sideScalePercent = it.roundToInt().coerceIn(80, 120))) }
     )
+}
+
+@Composable
+private fun ToolStatusAppearanceSection(
+    config: WidgetInstanceConfig,
+    onConfigChange: (WidgetInstanceConfig) -> Unit,
+    previewMultiToolBadge: Boolean,
+    onPreviewMultiToolBadgeChange: (Boolean) -> Unit
+) {
+    InspectorHeaderRow(
+        title = "工具狀態（鬧／計／碼）",
+        onReset = {
+            onConfigChange(
+                config.copy(
+                    showToolStatusBadge = true,
+                    toolBadgeColorMode = ToolBadgeColorMode.SEMANTIC,
+                    toolBadgeCustomColorArgb = WIDGET_COLOR_DEFAULT,
+                    toolBadgeBgOpacity = 35,
+                    toolBadgeScalePercent = 100,
+                    alarmBadgeDisplayMode = AlarmBadgeDisplayMode.RING_TIME
+                )
+            )
+        }
+    )
+
+    InspectorSwitchRow(
+        title = "顯示右下角工具狀態",
+        subtitle = "運作單項時展開膠囊，多項自動收合為可點擊 Icon 列",
+        checked = config.showToolStatusBadge,
+        onCheckedChange = { onConfigChange(config.copy(showToolStatusBadge = it)) }
+    )
+
+    if (config.showToolStatusBadge) {
+        // 預覽模式切換（方便在編輯器中直接檢視單項膠囊 vs 多項收合）
+        InspectorSegmentedRow(
+            label = "預覽形態",
+            options = listOf(false to "單項膠囊", true to "多項收合"),
+            selected = previewMultiToolBadge,
+            onSelect = onPreviewMultiToolBadgeChange
+        )
+
+        InspectorSegmentedRow(
+            label = "配色模式",
+            options = listOf(
+                ToolBadgeColorMode.SEMANTIC to "區分色",
+                ToolBadgeColorMode.FOLLOW_TEXT to "跟隨日期",
+                ToolBadgeColorMode.CUSTOM to "自訂色"
+            ),
+            selected = config.toolBadgeColorMode,
+            onSelect = { onConfigChange(config.copy(toolBadgeColorMode = it)) }
+        )
+
+        if (config.toolBadgeColorMode == ToolBadgeColorMode.CUSTOM) {
+            ColorSwatchRow(
+                label = "自訂狀態顏色",
+                swatches = ForegroundSwatches,
+                selectedArgb = config.toolBadgeCustomColorArgb,
+                onSelect = { onConfigChange(config.copy(toolBadgeCustomColorArgb = it)) }
+            )
+        }
+
+        InspectorSliderRow(
+            label = "底板不透明度",
+            valueText = "${config.toolBadgeBgOpacity}%",
+            value = config.toolBadgeBgOpacity.toFloat(),
+            valueRange = 0f..100f,
+            onValueChange = { onConfigChange(config.copy(toolBadgeBgOpacity = it.roundToInt().coerceIn(0, 100))) }
+        )
+
+        InspectorSliderRow(
+            label = "膠囊與圖示大小",
+            valueText = "${config.toolBadgeScalePercent}%",
+            value = config.toolBadgeScalePercent.toFloat(),
+            valueRange = 80f..130f,
+            onValueChange = { onConfigChange(config.copy(toolBadgeScalePercent = it.roundToInt().coerceIn(80, 130))) }
+        )
+
+        InspectorSegmentedRow(
+            label = "鬧鐘膠囊顯示方式",
+            options = listOf(
+                AlarmBadgeDisplayMode.RING_TIME to "響鈴時間 (07:00)",
+                AlarmBadgeDisplayMode.REMAINING to "剩餘時間 (-1:30)"
+            ),
+            selected = config.alarmBadgeDisplayMode,
+            onSelect = { onConfigChange(config.copy(alarmBadgeDisplayMode = it)) }
+        )
+    }
+}
+
+@Composable
+private fun <T> InspectorSegmentedRow(
+    label: String,
+    options: List<Pair<T, String>>,
+    selected: T,
+    onSelect: (T) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            text = label,
+            color = Color.White,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            options.forEach { (value, text) ->
+                val isSelected = value == selected
+                Surface(
+                    onClick = { onSelect(value) },
+                    shape = RoundedCornerShape(9.dp),
+                    color = if (isSelected) Color(0xFF273A42) else Color(0xFF23232D),
+                    border = BorderStroke(
+                        width = 1.dp,
+                        color = if (isSelected) Color(0xFF81C7D4) else Color(0xFF343442)
+                    ),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Box(
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 7.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = text,
+                            color = if (isSelected) Color(0xFF81C7D4) else Color(0xFFB4B4C2),
+                            fontSize = 11.5.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
