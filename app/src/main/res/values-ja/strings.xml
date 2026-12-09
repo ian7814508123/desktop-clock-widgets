@@ -154,4 +154,118 @@
 
     <string name="pref_burn_in_unsupported">Android 13 以降が必要です</string>
     <string name="pref_cutout_unsupported">Android 9.0 以降が必要です</string>
+
+    <!-- ツールハブ -->
+    <string name="tool_tab_alarm">アラーム</string>
+    <string name="tool_tab_timer">タイマー</string>
+    <string name="tool_tab_stopwatch">ストップウォッチ</string>
+    <string name="tool_tab_settings">設定</string>
+    <string name="tool_coming_soon_phase2">Phase 2 で提供予定</string>
+    <string name="tool_coming_soon_phase3">Phase 3 で提供予定</string>
+    <string name="tool_alarm_placeholder_desc">複数アラーム、曜日繰り返し、着信音選択、30分前の事前通知とロック画面全画面アラートに対応予定です。</string>
+    <string name="tool_timer_placeholder_desc">複数同時タイマー、円形プログレス、+1分追加、通知バー操作に対応予定です。</string>
+
+    <!-- ストップウォッチ -->
+    <string name="stopwatch_action_start">開始</string>
+    <string name="stopwatch_action_stop">停止</string>
+    <string name="stopwatch_action_pause">一時停止</string>
+    <string name="stopwatch_action_reset">リセット</string>
+    <string name="stopwatch_action_lap">ラップ</string>
+    <string name="stopwatch_notif_running">計測中</string>
+    <string name="stopwatch_notif_paused">一時停止中</string>
+    <string name="stopwatch_notif_lap_count">%1$d ラップ</string>
+    <string name="stopwatch_lap_header_index">ラップ</string>
+    <string name="stopwatch_lap_header_split">区間</string>
+    <string name="stopwatch_lap_header_total">合計</string>
+    <string name="stopwatch_laps_empty">計測中に「ラップ」をタップすると記録されます</string>
+    <string name="stopwatch_notif_perm_hint">通知を許可すると通知バーから直接操作できます</string>
+    <string name="stopwatch_notif_perm_allow">許可</string>
+
+    <!-- 通知チャンネル -->
+    <string name="notif_channel_ringing_name">アラーム・タイマー鳴動</string>
+    <string name="notif_channel_ringing_desc">アラームやタイマー終了時の優先通知</string>
+    <string name="notif_channel_upcoming_name">アラーム事前通知</string>
+    <string name="notif_channel_upcoming_desc">アラーム30分前のサイレント事前通知と解除操作</string>
+    <string name="notif_channel_ongoing_name">実行中のストップウォッチ・タイマー</string>
+    <string name="notif_channel_ongoing_desc">ステータスバーの進行表示とクイック操作</string>
+
+    <!-- 設定：アラーム・通知・サウンド -->
+    <string name="pref_tools_section_title">アラーム・通知・サウンド</string>
+    <string name="pref_notif_perm_title">通知権限</string>
+    <string name="pref_notif_perm_granted">許可済み — 通知バーでストップウォッチ等を操作可能</string>
+    <string name="pref_notif_perm_denied">未許可 — タップして通知を有効化</string>
+    <string name="pref_exact_alarm_title">正確なアラーム権限</string>
+    <string name="pref_exact_alarm_granted">許可済み — 正確なタイマーとウィジェット更新</string>
+    <string name="pref_exact_alarm_denied">未許可 — タップして設定を開く</string>
+    <string name="pref_fullscreen_intent_title">ロック画面全画面通知</string>
+    <string name="pref_fullscreen_intent_granted">許可済み — ロック画面上にアラームを表示可能</string>
+    <string name="pref_fullscreen_intent_denied">未許可 — タップして設定を開く</string>
+    <string name="pref_perm_action_grant">許可</string>
+    <string name="pref_perm_action_settings">設定</string>
+    <string name="pref_tool_vibrate_title">アラーム・タイマーのバイブレーション</string>
+    <string name="pref_tool_vibrate_desc">アラームやタイマー鳴動時のデフォルト振動設定</string>
+
+    <!-- タイマー -->
+    <string name="timer_action_start">開始</string>
+    <string name="timer_action_pause">一時停止</string>
+    <string name="timer_action_resume">再開</string>
+    <string name="timer_action_stop">停止</string>
+    <string name="timer_action_reset">リセット</string>
+    <string name="timer_action_add_one_min">+1 分</string>
+    <string name="timer_action_add_new">タイマーを追加</string>
+    <string name="timer_notif_running">カウントダウン中</string>
+    <string name="timer_notif_paused">一時停止中</string>
+    <string name="timer_notif_perm_hint">通知を許可すると通知バーからタイマーを操作・通知できます</string>
+    <string name="timer_ringing_title">タイマー終了</string>
+    <string name="timer_ringing_desc">カウントダウンが終了しました</string>
+    <string name="timer_ringing_multi_desc">他 %1$d 件のタイマーも終了しています</string>
+    <string name="timer_preset_min">%1$d 分</string>
+    <string name="timer_label_placeholder">タイマー名（任意）</string>
+    <string name="timer_default_label">タイマー</string>
+    <string name="timer_active_count">タイマー %1$d 件</string>
+    <string name="timer_rename_title">タイマー名を変更</string>
+
+    <!-- アラーム -->
+    <string name="alarm_empty_title">アラームがありません</string>
+    <string name="alarm_empty_desc">右下の + ボタンから新しいアラームを追加できます。</string>
+    <string name="alarm_notif_perm_hint">通知を許可すると30分前の事前通知とロック画面アラームが表示されます</string>
+    <string name="alarm_upcoming_title">まもなく鳴動</string>
+    <string name="alarm_action_dismiss_early">早めに解除</string>
+    <string name="alarm_action_snooze">スヌーズ</string>
+    <string name="alarm_action_snooze_minutes">スヌーズ (%1$d分)</string>
+    <string name="alarm_action_dismiss">解除</string>
+    <string name="alarm_action_delete">削除</string>
+    <string name="alarm_action_save">保存</string>
+    <string name="alarm_tap_change_time">タップして変更</string>
+    <string name="alarm_label_field">アラーム名</string>
+    <string name="alarm_ringtone_title">アラーム音</string>
+    <string name="alarm_ringtone_default">デフォルト着信音</string>
+    <string name="alarm_ringtone_silent">サイレント</string>
+    <string name="alarm_vibrate_title">バイブレーション</string>
+    <string name="alarm_pause_section_title">スキップ／一時停止</string>
+    <string name="alarm_pause_skip_next">次回をスキップ</string>
+    <string name="alarm_pause_days">%1$d日間停止</string>
+    <string name="alarm_pause_resume">再開する</string>
+    <string name="alarm_badge_snoozed">スヌーズ %1$s</string>
+    <string name="alarm_badge_paused_until">%1$s まで停止</string>
+    <string name="alarm_time_picker_title">時刻を設定</string>
+    <string name="alarm_picker_mode_keyboard">キーボード入力</string>
+    <string name="alarm_picker_mode_dial">ダイヤル入力</string>
+    <string name="alarm_repeat_once">1回のみ</string>
+    <string name="alarm_repeat_daily">毎日</string>
+    <string name="alarm_repeat_weekdays">月〜金</string>
+    <string name="alarm_repeat_weekend">週末</string>
+    <string name="weekday_short_sun">日</string>
+    <string name="weekday_short_mon">月</string>
+    <string name="weekday_short_tue">火</string>
+    <string name="weekday_short_wed">水</string>
+    <string name="weekday_short_thu">木</string>
+    <string name="weekday_short_fri">金</string>
+    <string name="weekday_short_sat">土</string>
+    <string name="pref_default_alarm_ringtone">デフォルトのアラーム音</string>
+    <string name="pref_default_timer_ringtone">デフォルトのタイマー音</string>
+    <string name="pref_snooze_duration_title">スヌーズ時間</string>
+    <string name="pref_gradual_volume_title">徐々に音量を上げる</string>
+    <string name="pref_gradual_volume_off">オフ</string>
+    <string name="pref_gradual_volume_sec">%1$d 秒</string>
 </resources>

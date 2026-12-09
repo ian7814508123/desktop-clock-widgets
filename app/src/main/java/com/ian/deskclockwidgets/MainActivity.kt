@@ -149,9 +149,14 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.ian.deskclockwidgets.clock.ClockFaceRegistry
 import com.ian.deskclockwidgets.config.AuthorConfig
+import com.ian.deskclockwidgets.data.ClockToolTab
+import com.ian.deskclockwidgets.data.ClockToolsRepository
+import com.ian.deskclockwidgets.tools.ToolNotificationManager
 import com.ian.deskclockwidgets.ui.AppUpdateSection
 import com.ian.deskclockwidgets.ui.GreetingChecklistDialog
 import com.ian.deskclockwidgets.ui.TimeoutSliderSection
+import com.ian.deskclockwidgets.ui.tools.ClockToolsDrawerDialog
+import com.ian.deskclockwidgets.ui.tools.ToolsPermissionsAndSoundSection
 import java.net.HttpURLConnection
 import java.net.URL
 import java.text.SimpleDateFormat
@@ -1221,6 +1226,30 @@ fun MaterialSettingsIcon(
 }
 
 @Composable
+fun MaterialHamburgerIcon(
+    modifier: Modifier = Modifier,
+    color: Color = Color.White
+) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val strokeW = (h * 0.11f).coerceAtLeast(2.dp.toPx())
+        val startX = w * 0.14f
+        val endX = w * 0.86f
+        val ys = listOf(h * 0.24f, h * 0.50f, h * 0.76f)
+        ys.forEach { y ->
+            drawLine(
+                color = color,
+                start = Offset(startX, y),
+                end = Offset(endX, y),
+                strokeWidth = strokeW,
+                cap = StrokeCap.Round
+            )
+        }
+    }
+}
+
+@Composable
 fun LocationPinIcon(
     modifier: Modifier = Modifier,
     color: Color = Color.White
@@ -2145,6 +2174,92 @@ fun ClockSettingsDialog(
     onOpenTutorial: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth(0.85f)
+                .fillMaxHeight(0.88f),
+            shape = RoundedCornerShape(20.dp),
+            color = Color(0xFF1E1E22)
+        ) {
+            ClockSettingsContent(
+                is24Hour = is24Hour,
+                on24HourChange = on24HourChange,
+                showBattery = showBattery,
+                onShowBatteryChange = onShowBatteryChange,
+                showCornerDate = showCornerDate,
+                onShowCornerDateChange = onShowCornerDateChange,
+                showHingeAngle = showHingeAngle,
+                onShowHingeAngleChange = onShowHingeAngleChange,
+                hasHingeSensor = hasHingeSensor,
+                showCalendarEvents = showCalendarEvents,
+                onShowCalendarEventsChange = onShowCalendarEventsChange,
+                manualBrightness = manualBrightness,
+                onManualBrightnessChange = onManualBrightnessChange,
+                brightnessValue = brightnessValue,
+                onBrightnessValueChange = onBrightnessValueChange,
+                timeoutMillis = timeoutMillis,
+                onTimeoutChange = onTimeoutChange,
+                layoutMode = layoutMode,
+                onLayoutModeChange = onLayoutModeChange,
+                weatherEnabled = weatherEnabled,
+                onWeatherEnabledChange = onWeatherEnabledChange,
+                isFahrenheit = isFahrenheit,
+                onFahrenheitChange = onFahrenheitChange,
+                burnInProtectionEnabled = burnInProtectionEnabled,
+                onBurnInProtectionChange = onBurnInProtectionChange,
+                flipScreen180 = flipScreen180,
+                onFlipScreen180Change = onFlipScreen180Change,
+                extendCutout = extendCutout,
+                onExtendCutoutChange = onExtendCutoutChange,
+                onOpenTutorial = onOpenTutorial,
+                onDismiss = onDismiss,
+                toolsRepository = null,
+                showTitleHeader = true
+            )
+        }
+    }
+}
+
+@Composable
+fun ClockSettingsContent(
+    is24Hour: Boolean,
+    on24HourChange: (Boolean) -> Unit,
+    showBattery: Boolean,
+    onShowBatteryChange: (Boolean) -> Unit,
+    showCornerDate: Boolean,
+    onShowCornerDateChange: (Boolean) -> Unit,
+    showHingeAngle: Boolean,
+    onShowHingeAngleChange: (Boolean) -> Unit,
+    hasHingeSensor: Boolean = true,
+    showCalendarEvents: Boolean,
+    onShowCalendarEventsChange: (Boolean) -> Unit,
+    manualBrightness: Boolean,
+    onManualBrightnessChange: (Boolean) -> Unit,
+    brightnessValue: Float,
+    onBrightnessValueChange: (Float) -> Unit,
+    timeoutMillis: Long,
+    onTimeoutChange: (Long) -> Unit,
+    layoutMode: ClockLayoutMode,
+    onLayoutModeChange: (ClockLayoutMode) -> Unit,
+    weatherEnabled: Boolean,
+    onWeatherEnabledChange: (Boolean) -> Unit,
+    isFahrenheit: Boolean,
+    onFahrenheitChange: (Boolean) -> Unit,
+    burnInProtectionEnabled: Boolean,
+    onBurnInProtectionChange: (Boolean) -> Unit,
+    flipScreen180: Boolean,
+    onFlipScreen180Change: (Boolean) -> Unit,
+    extendCutout: Boolean,
+    onExtendCutoutChange: (Boolean) -> Unit,
+    onOpenTutorial: () -> Unit,
+    onDismiss: () -> Unit,
+    toolsRepository: ClockToolsRepository? = null,
+    showTitleHeader: Boolean = false
+) {
     var showSuggestDualDialog by remember { mutableStateOf(false) }
 
     val handleWeatherToggle: (Boolean) -> Unit = { targetState ->
@@ -2166,35 +2281,32 @@ fun ClockSettingsDialog(
     val isBurnInSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
     val isCutoutSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth(0.85f)
-                .fillMaxHeight(0.88f),
-            shape = RoundedCornerShape(20.dp),
-            color = Color(0xFF1E1E22)
-        ) {
-            Box(modifier = Modifier.fillMaxSize()) {
+    Box(modifier = Modifier.fillMaxSize()) {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(24.dp)
+                        .padding(horizontal = 24.dp, vertical = 16.dp)
                         .verticalScroll(rememberScrollState())
                         .padding(bottom = 60.dp)
                 ) {
-                    Text(
-                        text = stringResource(R.string.settings_title),
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                        modifier = Modifier.padding(vertical = 4.dp)
-                    )
+                    if (showTitleHeader) {
+                        Text(
+                            text = stringResource(R.string.settings_title),
+                            fontSize = 24.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            modifier = Modifier.padding(vertical = 4.dp)
+                        )
 
-                    Spacer(modifier = Modifier.height(14.dp))
-                    Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF33333A)))
+                        Spacer(modifier = Modifier.height(14.dp))
+                        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF33333A)))
+                    }
+
+                    if (toolsRepository != null) {
+                        ToolsPermissionsAndSoundSection(repository = toolsRepository)
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF33333A)))
+                    }
 
                     // 1. 區塊版面模式選擇
                     Text(
@@ -2878,8 +2990,6 @@ fun ClockSettingsDialog(
                     )
                 }
             }
-        }
-    }
 }
 
 // ==========================================
@@ -2893,6 +3003,8 @@ fun DeskClockScreen(
     hasHingeSensor: Boolean = true,
     isClamshellDevice: Boolean = false,
     isLegacyAndroid: Boolean = false,
+    pendingToolTab: ClockToolTab? = null,
+    onConsumePendingToolTab: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -3015,9 +3127,21 @@ fun DeskClockScreen(
 
     var showSettingsIcon by remember { mutableStateOf(false) }
     var isSettingsOpen by remember { mutableStateOf(false) }
+    var selectedToolTab by rememberSaveable { mutableStateOf(ClockToolTab.ALARM) }
     var lastInteractionTime by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var isBurnInProtectionActive by remember { mutableStateOf(false) }
     var isFakeSleeping by remember { mutableStateOf(false) }
+
+    LaunchedEffect(pendingToolTab) {
+        if (pendingToolTab != null) {
+            isFakeSleeping = false
+            selectedToolTab = pendingToolTab
+            isSettingsOpen = true
+            showSettingsIcon = false
+            lastInteractionTime = System.currentTimeMillis()
+            onConsumePendingToolTab()
+        }
+    }
 
     val batteryState = rememberBatteryState()
 
@@ -3402,7 +3526,7 @@ fun DeskClockScreen(
                     modifier = Modifier.size(46.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        MaterialSettingsIcon(
+                        MaterialHamburgerIcon(
                             modifier = Modifier.size(22.dp),
                             color = if (isUiLocked) Color(0xFF75757F) else Color.White
                         )
@@ -3420,78 +3544,87 @@ fun DeskClockScreen(
         }
 
         if (isSettingsOpen) {
-            ClockSettingsDialog(
-                is24Hour = is24Hour,
-                on24HourChange = { is24Hour = it },
-                showBattery = showBattery,
-                onShowBatteryChange = { showBattery = it },
-                showCornerDate = showCornerDate,
-                onShowCornerDateChange = { showCornerDate = it },
-                showHingeAngle = showHingeAngle,
-                onShowHingeAngleChange = { showHingeAngle = it },
-                hasHingeSensor = hasHingeSensor,
-                flipScreen180 = flipScreen180,
-                onFlipScreen180Change = {
-                    flipScreen180 = it
-                    prefs.edit().putBoolean("pref_flip_screen_180", it).apply()
-                },
-                extendCutout = extendCutout,
-                onExtendCutoutChange = {
-                    extendCutout = it
-                    prefs.edit().putBoolean("pref_extend_cutout", it).apply()
-                },
-                manualBrightness = manualBrightness,
-                onManualBrightnessChange = { manualBrightness = it },
-                brightnessValue = brightnessValue,
-                onBrightnessValueChange = { brightnessValue = it },
-                timeoutMillis = timeoutMillis,
-                onTimeoutChange = { timeoutMillis = it },
-                layoutMode = layoutMode,
-                onLayoutModeChange = { layoutMode = it },
-                weatherEnabled = weatherEnabled,
-                onWeatherEnabledChange = { enabled ->
-                    if (enabled) {
-                        val hasFine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-                        val hasCoarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-                        if (hasFine || hasCoarse) {
-                            weatherEnabled = true
-                        } else {
-                            locationPermissionLauncher.launch(
-                                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
-                            )
-                        }
-                    } else {
-                        weatherEnabled = false
-                    }
-                },
-                isFahrenheit = isFahrenheit,
-                onFahrenheitChange = { isFahrenheit = it },
-                showCalendarEvents = showCalendarEvents,
-                onShowCalendarEventsChange = { enabled ->
-                    if (enabled) {
-                        val hasCalPerm = ContextCompat.checkSelfPermission(
-                            context,
-                            Manifest.permission.READ_CALENDAR
-                        ) == PackageManager.PERMISSION_GRANTED
-                        if (hasCalPerm) {
-                            showCalendarEvents = true
-                            calendarEventsList = fetchUpcomingCalendarEvents(context)
-                        } else {
-                            calendarPermissionLauncher.launch(Manifest.permission.READ_CALENDAR)
-                        }
-                    } else {
-                        showCalendarEvents = false
-                        calendarEventsList = emptyList()
-                    }
-                },
-                burnInProtectionEnabled = burnInProtectionEnabled,
-                onBurnInProtectionChange = { burnInProtectionEnabled = it },
-                onOpenTutorial = {
-                    isSettingsOpen = false
-                    isGreetingFromSettings = true
-                    showGreetingChecklist = true
-                },
-                onDismiss = { isSettingsOpen = false }
+            ClockToolsDrawerDialog(
+                selectedTab = selectedToolTab,
+                onSelectTab = { selectedToolTab = it },
+                onDismiss = { isSettingsOpen = false },
+                settingsTabContent = { toolsRepo ->
+                    ClockSettingsContent(
+                        is24Hour = is24Hour,
+                        on24HourChange = { is24Hour = it },
+                        showBattery = showBattery,
+                        onShowBatteryChange = { showBattery = it },
+                        showCornerDate = showCornerDate,
+                        onShowCornerDateChange = { showCornerDate = it },
+                        showHingeAngle = showHingeAngle,
+                        onShowHingeAngleChange = { showHingeAngle = it },
+                        hasHingeSensor = hasHingeSensor,
+                        flipScreen180 = flipScreen180,
+                        onFlipScreen180Change = {
+                            flipScreen180 = it
+                            prefs.edit().putBoolean("pref_flip_screen_180", it).apply()
+                        },
+                        extendCutout = extendCutout,
+                        onExtendCutoutChange = {
+                            extendCutout = it
+                            prefs.edit().putBoolean("pref_extend_cutout", it).apply()
+                        },
+                        manualBrightness = manualBrightness,
+                        onManualBrightnessChange = { manualBrightness = it },
+                        brightnessValue = brightnessValue,
+                        onBrightnessValueChange = { brightnessValue = it },
+                        timeoutMillis = timeoutMillis,
+                        onTimeoutChange = { timeoutMillis = it },
+                        layoutMode = layoutMode,
+                        onLayoutModeChange = { layoutMode = it },
+                        weatherEnabled = weatherEnabled,
+                        onWeatherEnabledChange = { enabled ->
+                            if (enabled) {
+                                val hasFine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                                val hasCoarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                                if (hasFine || hasCoarse) {
+                                    weatherEnabled = true
+                                } else {
+                                    locationPermissionLauncher.launch(
+                                        arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+                                    )
+                                }
+                            } else {
+                                weatherEnabled = false
+                            }
+                        },
+                        isFahrenheit = isFahrenheit,
+                        onFahrenheitChange = { isFahrenheit = it },
+                        showCalendarEvents = showCalendarEvents,
+                        onShowCalendarEventsChange = { enabled ->
+                            if (enabled) {
+                                val hasCalPerm = ContextCompat.checkSelfPermission(
+                                    context,
+                                    Manifest.permission.READ_CALENDAR
+                                ) == PackageManager.PERMISSION_GRANTED
+                                if (hasCalPerm) {
+                                    showCalendarEvents = true
+                                    calendarEventsList = fetchUpcomingCalendarEvents(context)
+                                } else {
+                                    calendarPermissionLauncher.launch(Manifest.permission.READ_CALENDAR)
+                                }
+                            } else {
+                                showCalendarEvents = false
+                                calendarEventsList = emptyList()
+                            }
+                        },
+                        burnInProtectionEnabled = burnInProtectionEnabled,
+                        onBurnInProtectionChange = { burnInProtectionEnabled = it },
+                        onOpenTutorial = {
+                            isSettingsOpen = false
+                            isGreetingFromSettings = true
+                            showGreetingChecklist = true
+                        },
+                        onDismiss = { isSettingsOpen = false },
+                        toolsRepository = toolsRepo,
+                        showTitleHeader = false
+                    )
+                }
             )
         }
 
@@ -5599,8 +5732,18 @@ class MainActivity : ComponentActivity(), SensorEventListener {
 
     private var foldState by mutableStateOf("--°")
     private var showClockScreen by mutableStateOf(true)
+    private var pendingToolTab by mutableStateOf<ClockToolTab?>(null)
     private lateinit var sensorManager: SensorManager
     private var hingeAngleSensor: Sensor? = null
+
+    private fun extractToolTabFromIntent(intent: Intent?) {
+        val routeKey = intent?.getStringExtra(EXTRA_OPEN_TOOL_TAB)
+            ?: intent?.data?.takeIf { it.scheme == "deskclock" && it.host == "tool" }?.lastPathSegment
+        val parsed = ClockToolTab.fromRouteKey(routeKey)
+        if (parsed != null) {
+            pendingToolTab = parsed
+        }
+    }
 
     private var isRearDisplayActive = false
 
@@ -5620,6 +5763,8 @@ class MainActivity : ComponentActivity(), SensorEventListener {
 
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        ToolNotificationManager.ensureChannels(this)
+        extractToolTabFromIntent(intent)
 
         // 鎖死視窗底色為純黑，防止螢幕切換/旋轉瞬間漏出系統白底
         window.setBackgroundDrawableResource(android.R.color.black)
@@ -5700,11 +5845,19 @@ class MainActivity : ComponentActivity(), SensorEventListener {
                         targetStateId = targetStateId,
                         hasHingeSensor = hasHingeSensor,
                         isClamshellDevice = isClamshellDevice,
-                        isLegacyAndroid = isLegacyAndroid
+                        isLegacyAndroid = isLegacyAndroid,
+                        pendingToolTab = pendingToolTab,
+                        onConsumePendingToolTab = { pendingToolTab = null }
                     )
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        extractToolTabFromIntent(intent)
     }
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
@@ -5832,6 +5985,8 @@ class MainActivity : ComponentActivity(), SensorEventListener {
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
 
     companion object {
+        const val EXTRA_OPEN_TOOL_TAB = "extra_open_tool_tab"
+
         fun setImmersiveMode(window: Window, enable: Boolean) {
             WindowCompat.setDecorFitsSystemWindows(window, !enable)
             val controller = WindowCompat.getInsetsController(window, window.decorView)

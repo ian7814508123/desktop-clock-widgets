@@ -62,7 +62,14 @@ data class WidgetInstanceConfig(
     val sideTextColorArgb: Int = WIDGET_COLOR_DEFAULT,       // 側邊小工具主要文字色
     val sideAccentColorArgb: Int = WIDGET_COLOR_DEFAULT,     // 側邊小工具強調色（日曆標頭與今日圈）
     val sideScalePercent: Int = 100,                         // 側邊小工具字體縮放 80~120%
-    val weatherMonochromeIcon: Boolean = false               // 天氣圖示單色模式（跟隨側邊文字色）
+    val weatherMonochromeIcon: Boolean = false,              // 天氣圖示單色模式（跟隨側邊文字色）
+    // --- 桌面 Widget 右下角工具狀態膠囊／Icon 設定 ---
+    val showToolStatusBadge: Boolean = true,                 // 是否於桌面 Widget 右下角顯示鬧／計／碼狀態
+    val toolBadgeColorMode: ToolBadgeColorMode = ToolBadgeColorMode.SEMANTIC,
+    val toolBadgeCustomColorArgb: Int = WIDGET_COLOR_DEFAULT,
+    val toolBadgeBgOpacity: Int = 35,                        // 膠囊／圓形底板透明度（0% ~ 100%）
+    val toolBadgeScalePercent: Int = 100,                    // 膠囊與 Icon 縮放倍率（80% ~ 130%）
+    val alarmBadgeDisplayMode: AlarmBadgeDisplayMode = AlarmBadgeDisplayMode.RING_TIME
 )
 
 class WidgetPreferencesRepository(private val context: Context) {
@@ -98,6 +105,12 @@ class WidgetPreferencesRepository(private val context: Context) {
     private fun keySideAccentColor(id: Int) = intPreferencesKey("w_${id}_side_accent_color")
     private fun keySideScale(id: Int) = intPreferencesKey("w_${id}_side_scale")
     private fun keyWeatherMonoIcon(id: Int) = booleanPreferencesKey("w_${id}_weather_mono_icon")
+    private fun keyShowToolBadge(id: Int) = booleanPreferencesKey("w_${id}_show_tool_badge")
+    private fun keyToolBadgeColorMode(id: Int) = stringPreferencesKey("w_${id}_tool_badge_color_mode")
+    private fun keyToolBadgeCustomColor(id: Int) = intPreferencesKey("w_${id}_tool_badge_custom_color")
+    private fun keyToolBadgeBgOpacity(id: Int) = intPreferencesKey("w_${id}_tool_badge_bg_opacity")
+    private fun keyToolBadgeScale(id: Int) = intPreferencesKey("w_${id}_tool_badge_scale")
+    private fun keyAlarmBadgeDisplayMode(id: Int) = stringPreferencesKey("w_${id}_alarm_badge_display_mode")
 
     fun configFlow(appWidgetId: Int): Flow<WidgetInstanceConfig> = context.dataStore.data.map { prefs ->
         val layoutStr = prefs[keyLayoutMode(appWidgetId)]
@@ -109,6 +122,14 @@ class WidgetPreferencesRepository(private val context: Context) {
         val smallContent = smallStr?.let {
             try { SmallWidgetContent.valueOf(it) } catch (_: Exception) { null }
         } ?: SmallWidgetContent.CLOCK
+
+        val badgeColorMode = prefs[keyToolBadgeColorMode(appWidgetId)]?.let {
+            try { ToolBadgeColorMode.valueOf(it) } catch (_: Exception) { null }
+        } ?: ToolBadgeColorMode.SEMANTIC
+
+        val alarmDisplayMode = prefs[keyAlarmBadgeDisplayMode(appWidgetId)]?.let {
+            try { AlarmBadgeDisplayMode.valueOf(it) } catch (_: Exception) { null }
+        } ?: AlarmBadgeDisplayMode.RING_TIME
 
         WidgetInstanceConfig(
             layoutMode = layoutMode,
@@ -141,7 +162,13 @@ class WidgetPreferencesRepository(private val context: Context) {
             sideTextColorArgb = prefs[keySideTextColor(appWidgetId)] ?: WIDGET_COLOR_DEFAULT,
             sideAccentColorArgb = prefs[keySideAccentColor(appWidgetId)] ?: WIDGET_COLOR_DEFAULT,
             sideScalePercent = (prefs[keySideScale(appWidgetId)] ?: 100).coerceIn(80, 120),
-            weatherMonochromeIcon = prefs[keyWeatherMonoIcon(appWidgetId)] ?: false
+            weatherMonochromeIcon = prefs[keyWeatherMonoIcon(appWidgetId)] ?: false,
+            showToolStatusBadge = prefs[keyShowToolBadge(appWidgetId)] ?: true,
+            toolBadgeColorMode = badgeColorMode,
+            toolBadgeCustomColorArgb = prefs[keyToolBadgeCustomColor(appWidgetId)] ?: WIDGET_COLOR_DEFAULT,
+            toolBadgeBgOpacity = (prefs[keyToolBadgeBgOpacity(appWidgetId)] ?: 35).coerceIn(0, 100),
+            toolBadgeScalePercent = (prefs[keyToolBadgeScale(appWidgetId)] ?: 100).coerceIn(80, 130),
+            alarmBadgeDisplayMode = alarmDisplayMode
         )
     }
 
@@ -182,6 +209,12 @@ class WidgetPreferencesRepository(private val context: Context) {
             prefs[keySideAccentColor(appWidgetId)] = config.sideAccentColorArgb
             prefs[keySideScale(appWidgetId)] = config.sideScalePercent.coerceIn(80, 120)
             prefs[keyWeatherMonoIcon(appWidgetId)] = config.weatherMonochromeIcon
+            prefs[keyShowToolBadge(appWidgetId)] = config.showToolStatusBadge
+            prefs[keyToolBadgeColorMode(appWidgetId)] = config.toolBadgeColorMode.name
+            prefs[keyToolBadgeCustomColor(appWidgetId)] = config.toolBadgeCustomColorArgb
+            prefs[keyToolBadgeBgOpacity(appWidgetId)] = config.toolBadgeBgOpacity.coerceIn(0, 100)
+            prefs[keyToolBadgeScale(appWidgetId)] = config.toolBadgeScalePercent.coerceIn(80, 130)
+            prefs[keyAlarmBadgeDisplayMode(appWidgetId)] = config.alarmBadgeDisplayMode.name
         }
     }
 
@@ -218,6 +251,12 @@ class WidgetPreferencesRepository(private val context: Context) {
             prefs.remove(keySideAccentColor(appWidgetId))
             prefs.remove(keySideScale(appWidgetId))
             prefs.remove(keyWeatherMonoIcon(appWidgetId))
+            prefs.remove(keyShowToolBadge(appWidgetId))
+            prefs.remove(keyToolBadgeColorMode(appWidgetId))
+            prefs.remove(keyToolBadgeCustomColor(appWidgetId))
+            prefs.remove(keyToolBadgeBgOpacity(appWidgetId))
+            prefs.remove(keyToolBadgeScale(appWidgetId))
+            prefs.remove(keyAlarmBadgeDisplayMode(appWidgetId))
         }
     }
 }

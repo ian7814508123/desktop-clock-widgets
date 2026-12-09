@@ -13,8 +13,11 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
 import android.graphics.RectF
 import androidx.core.content.ContextCompat
+import com.ian.deskclockwidgets.R
 import com.ian.deskclockwidgets.clock.ClockCategory
 import com.ian.deskclockwidgets.clock.ClockFaceRegistry
+import com.ian.deskclockwidgets.data.ActiveToolKind
+import com.ian.deskclockwidgets.data.ToolBadgeColorMode
 import com.ian.deskclockwidgets.data.WIDGET_COLOR_DEFAULT
 import com.ian.deskclockwidgets.data.WidgetInstanceConfig
 import java.text.SimpleDateFormat
@@ -830,6 +833,187 @@ object ClockFaceBitmapRenderer {
             }
             canvas.drawPath(boltPath, boltPaint)
         }
+
+        return bmp
+    }
+
+    /**
+     * 解析工具狀態膠囊／Icon 的前景與框線色（支援語意區分色／跟隨日期文字色／自訂調色盤）。
+     */
+    fun resolveToolAccentColorArgb(
+        kind: ActiveToolKind,
+        config: WidgetInstanceConfig,
+        dateTextColorArgb: Int
+    ): Int {
+        return when (config.toolBadgeColorMode) {
+            ToolBadgeColorMode.SEMANTIC -> kind.semanticColorArgb
+            ToolBadgeColorMode.FOLLOW_TEXT -> dateTextColorArgb
+            ToolBadgeColorMode.CUSTOM -> {
+                config.toolBadgeCustomColorArgb.takeIf { it != WIDGET_COLOR_DEFAULT }
+                    ?: kind.semanticColorArgb
+            }
+        }
+    }
+
+    private fun toolDrawableRes(kind: ActiveToolKind): Int = when (kind) {
+        ActiveToolKind.ALARM -> R.drawable.ic_tool_alarm
+        ActiveToolKind.TIMER -> R.drawable.ic_tool_timer
+        ActiveToolKind.STOPWATCH -> R.drawable.ic_tool_stopwatch
+    }
+
+    private fun resolveToolFillColorArgb(bgOpacityPercent: Int, isLightBg: Boolean): Int {
+        val alpha = ((bgOpacityPercent.coerceIn(0, 100) / 100f) * 255f).roundToInt().coerceIn(0, 255)
+        return if (isLightBg) {
+            Color.argb(alpha, 255, 252, 240)
+        } else {
+            Color.argb(alpha, 14, 14, 20)
+        }
+    }
+
+    /**
+     * 繪製純單色工具圖示 Bitmap（供 Glance 進行中 Chronometer 膠囊左側圖示使用）。
+     */
+    fun renderToolGlyphBitmap(
+        context: Context,
+        kind: ActiveToolKind,
+        tintColorArgb: Int,
+        density: Float,
+        scalePercent: Int = 100
+    ): Bitmap {
+        val scale = scalePercent.coerceIn(80, 130) / 100f
+        val d = density.coerceIn(1.5f, 4f)
+        val sizePx = (16f * d * scale).roundToInt().coerceIn(20, 96)
+        val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        canvas.drawColor(Color.TRANSPARENT)
+
+        ContextCompat.getDrawable(context, toolDrawableRes(kind))?.mutate()?.apply {
+            colorFilter = PorterDuffColorFilter(tintColorArgb, PorterDuff.Mode.SRC_IN)
+            setBounds(0, 0, sizePx, sizePx)
+            draw(canvas)
+        }
+        return bmp
+    }
+
+    /**
+     * 繪製多項工具同時運作時收合的「圓形 Icon」Bitmap（含半透明底板、辨識色外環與圖示）。
+     */
+    fun renderToolCircleIconBitmap(
+        context: Context,
+        kind: ActiveToolKind,
+        accentColorArgb: Int,
+        bgOpacityPercent: Int,
+        isLightBg: Boolean,
+        density: Float,
+        scalePercent: Int = 100,
+        textShadowEnabled: Boolean = false
+    ): Bitmap {
+        val scale = scalePercent.coerceIn(80, 130) / 100f
+        val d = density.coerceIn(1.5f, 4f)
+        val sizePx = (24f * d * scale).roundToInt().coerceIn(32, 128)
+        val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        canvas.drawColor(Color.TRANSPARENT)
+
+        val strokeW = (1.35f * d * scale).coerceAtLeast(2f)
+        val pad = strokeW / 2f + if (textShadowEnabled) 1.5f * d else 0.5f * d
+        val cx = sizePx / 2f
+        val cy = sizePx / 2f
+        val radius = (sizePx / 2f - pad).coerceAtLeast(4f)
+
+        val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = resolveToolFillColorArgb(bgOpacityPercent, isLightBg)
+            style = Paint.Style.FILL
+        }
+        canvas.drawCircle(cx, cy, radius, fillPaint)
+
+        val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = accentColorArgb
+            style = Paint.Style.STROKE
+            strokeWidth = strokeW
+            if (textShadowEnabled) {
+                setShadowLayer(2f * d, 0f, 1f * d, Color.argb(140, 0, 0, 0))
+            }
+        }
+        canvas.drawCircle(cx, cy, radius, strokePaint)
+
+        val iconInset = (sizePx * 0.24f).roundToInt()
+        ContextCompat.getDrawable(context, toolDrawableRes(kind))?.mutate()?.apply {
+            colorFilter = PorterDuffColorFilter(accentColorArgb, PorterDuff.Mode.SRC_IN)
+            setBounds(iconInset, iconInset, sizePx - iconInset, sizePx - iconInset)
+            draw(canvas)
+        }
+        return bmp
+    }
+
+    /**
+     * 繪製單項工具展開的完整膠囊 Bitmap（`[Icon] 時間`，供暫停態／靜態鬧鐘與外觀編輯器即時預覽使用）。
+     */
+    fun renderToolStatusPillBitmap(
+        context: Context,
+        kind: ActiveToolKind,
+        labelText: String,
+        accentColorArgb: Int,
+        bgOpacityPercent: Int,
+        isLightBg: Boolean,
+        density: Float,
+        scalePercent: Int = 100,
+        textShadowEnabled: Boolean = false
+    ): Bitmap {
+        val scale = scalePercent.coerceIn(80, 130) / 100f
+        val d = density.coerceIn(1.5f, 4f)
+        val heightPx = (22f * d * scale).roundToInt().coerceIn(30, 112)
+        val strokeW = (1.3f * d * scale).coerceAtLeast(2f)
+        val margin = strokeW / 2f + if (textShadowEnabled) 1.5f * d else 0.5f * d
+
+        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = accentColorArgb
+            textSize = 11f * d * scale
+            typeface = android.graphics.Typeface.create(
+                android.graphics.Typeface.MONOSPACE,
+                android.graphics.Typeface.BOLD
+            )
+            if (textShadowEnabled) {
+                setShadowLayer(2f * d, 0f, 1f * d, Color.argb(160, 0, 0, 0))
+            }
+        }
+        val textW = textPaint.measureText(labelText)
+        val iconSize = (13f * d * scale).roundToInt().coerceAtLeast(16)
+        val padH = 6.5f * d * scale
+        val gap = 4.5f * d * scale
+        val widthPx = (margin * 2f + padH * 2f + iconSize + gap + textW).roundToInt().coerceAtLeast(heightPx)
+
+        val bmp = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        canvas.drawColor(Color.TRANSPARENT)
+
+        val pillRect = RectF(margin, margin, widthPx - margin, heightPx - margin)
+        val cornerRadius = pillRect.height() / 2f
+
+        val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = resolveToolFillColorArgb(bgOpacityPercent, isLightBg)
+            style = Paint.Style.FILL
+        }
+        canvas.drawRoundRect(pillRect, cornerRadius, cornerRadius, fillPaint)
+
+        val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = accentColorArgb
+            style = Paint.Style.STROKE
+            strokeWidth = strokeW
+        }
+        canvas.drawRoundRect(pillRect, cornerRadius, cornerRadius, strokePaint)
+
+        val iconLeft = (margin + padH).roundToInt()
+        val iconTop = ((heightPx - iconSize) / 2f).roundToInt()
+        ContextCompat.getDrawable(context, toolDrawableRes(kind))?.mutate()?.apply {
+            colorFilter = PorterDuffColorFilter(accentColorArgb, PorterDuff.Mode.SRC_IN)
+            setBounds(iconLeft, iconTop, iconLeft + iconSize, iconTop + iconSize)
+            draw(canvas)
+        }
+
+        val fm = textPaint.fontMetrics
+        val baselineY = heightPx / 2f - (fm.ascent + fm.descent) / 2f
+        canvas.drawText(labelText, iconLeft + iconSize + gap, baselineY, textPaint)
 
         return bmp
     }
