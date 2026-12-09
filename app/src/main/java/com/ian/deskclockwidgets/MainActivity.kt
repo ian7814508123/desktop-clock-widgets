@@ -156,6 +156,7 @@ import com.ian.deskclockwidgets.ui.AppUpdateSection
 import com.ian.deskclockwidgets.ui.GreetingChecklistDialog
 import com.ian.deskclockwidgets.ui.TimeoutSliderSection
 import com.ian.deskclockwidgets.ui.tools.ClockToolsDrawerDialog
+import com.ian.deskclockwidgets.ui.tools.SettingsCollapsibleCard
 import com.ian.deskclockwidgets.ui.tools.ToolsPermissionsAndSoundSection
 import java.net.HttpURLConnection
 import java.net.URL
@@ -2281,660 +2282,689 @@ fun ClockSettingsContent(
     val isBurnInSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
     val isCutoutSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
 
+    var layoutExpanded by remember { mutableStateOf(false) }
+    var displayExpanded by remember { mutableStateOf(false) }
+    var screenPowerExpanded by remember { mutableStateOf(false) }
+    var languageExpanded by remember { mutableStateOf(false) }
+    var aboutExpanded by remember { mutableStateOf(false) }
+
+    val context = LocalContext.current
+    val currentLang = currentAppLocaleTag
+
+    val layoutOptions = listOf(
+        ClockLayoutMode.SINGLE to stringResource(R.string.layout_single),
+        ClockLayoutMode.DUAL_LEFT_LARGE to stringResource(R.string.layout_dual_left),
+        ClockLayoutMode.DUAL_RIGHT_LARGE to stringResource(R.string.layout_dual_right)
+    )
+    val currentLayoutSummary = layoutOptions.firstOrNull { it.first == layoutMode }?.second.orEmpty()
+
+    val languageOptions = listOf(
+        "system" to stringResource(R.string.lang_follow_system),
+        "zh-TW" to stringResource(R.string.lang_zh_tw),
+        "zh-CN" to stringResource(R.string.lang_zh_cn),
+        "ja" to stringResource(R.string.lang_ja),
+        "en" to stringResource(R.string.lang_en)
+    )
+    val currentLanguageSummary = languageOptions.firstOrNull { (code, _) ->
+        when (code) {
+            "system" -> currentLang == "system"
+            "zh-TW" -> currentLang.startsWith("zh-TW") || currentLang.startsWith("zh-Hant")
+            "zh-CN" -> currentLang.startsWith("zh-CN") || currentLang.startsWith("zh-Hans")
+            "ja" -> currentLang.startsWith("ja")
+            "en" -> currentLang.startsWith("en")
+            else -> false
+        }
+    }?.second.orEmpty()
+
+    val displaySummary = buildList {
+        add(if (is24Hour) "24H" else "12H")
+        if (weatherEnabled) add(if (isFahrenheit) "°F" else "°C")
+        if (showCalendarEvents) add(context.getString(R.string.pref_calendar_title))
+        if (showBattery) add(context.getString(R.string.pref_battery_title))
+    }.joinToString(" · ")
+
+    val brightnessSummary = if (manualBrightness) {
+        "${(brightnessValue * 100).toInt()}%"
+    } else {
+        stringResource(R.string.pref_brightness_desc_auto)
+    }
+
+    val pInfo = remember(context) {
+        try {
+            context.packageManager.getPackageInfo(context.packageName, 0)
+        } catch (e: Exception) {
+            null
+        }
+    }
+    val versionName = pInfo?.versionName ?: "1.0.0"
+    val versionCode = remember(context) {
+        try {
+            if (pInfo != null) {
+                androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(pInfo)
+            } else 1L
+        } catch (e: Exception) {
+            1L
+        }
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 24.dp, vertical = 16.dp)
+                        .padding(horizontal = 16.dp, vertical = 14.dp)
                         .verticalScroll(rememberScrollState())
-                        .padding(bottom = 60.dp)
+                        .padding(bottom = 72.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     if (showTitleHeader) {
                         Text(
                             text = stringResource(R.string.settings_title),
-                            fontSize = 24.sp,
+                            fontSize = 22.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White,
-                            modifier = Modifier.padding(vertical = 4.dp)
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
                         )
-
-                        Spacer(modifier = Modifier.height(14.dp))
-                        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF33333A)))
                     }
 
+                    // 分類 1 & 2：權限管理 ＋ 鬧鐘與計時器音效
                     if (toolsRepository != null) {
                         ToolsPermissionsAndSoundSection(repository = toolsRepository)
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF33333A)))
                     }
 
-                    // 1. 區塊版面模式選擇
-                    Text(
-                        text = stringResource(R.string.layout_section_title),
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.White,
-                        modifier = Modifier.padding(top = 14.dp, bottom = 4.dp)
-                    )
-
-                    val layoutOptions = listOf(
-                        ClockLayoutMode.SINGLE to stringResource(R.string.layout_single),
-                        ClockLayoutMode.DUAL_LEFT_LARGE to stringResource(R.string.layout_dual_left),
-                        ClockLayoutMode.DUAL_RIGHT_LARGE to stringResource(R.string.layout_dual_right)
-                    )
-
-                    layoutOptions.forEach { (mode, label) ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onLayoutModeChange(mode) }
-                                .padding(vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(
-                                selected = (layoutMode == mode),
-                                onClick = { onLayoutModeChange(mode) }
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = label,
-                                fontSize = 16.sp,
-                                color = if (layoutMode == mode) Color.White else Color.Gray
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF33333A)))
-
-                    val context = LocalContext.current
-                    val currentLang = currentAppLocaleTag
-
-                    Text(
-                        text = stringResource(R.string.pref_language_title),
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.White,
-                        modifier = Modifier.padding(top = 14.dp, bottom = 4.dp)
-                    )
-
-                    val languageOptions = listOf(
-                        "system" to stringResource(R.string.lang_follow_system),
-                        "zh-TW" to stringResource(R.string.lang_zh_tw),
-                        "zh-CN" to stringResource(R.string.lang_zh_cn),
-                        "ja" to stringResource(R.string.lang_ja),
-                        "en" to stringResource(R.string.lang_en)
-                    )
-
-                    languageOptions.forEach { (code, label) ->
-                        val isSelected = when (code) {
-                            "system" -> currentLang == "system"
-                            "zh-TW" -> currentLang.startsWith("zh-TW") || currentLang.startsWith("zh-Hant")
-                            "zh-CN" -> currentLang.startsWith("zh-CN") || currentLang.startsWith("zh-Hans")
-                            "ja" -> currentLang.startsWith("ja")
-                            "en" -> currentLang.startsWith("en")
-                            else -> false
-                        }
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    setAppLanguage(context, code)
-                                }
-                                .padding(vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(
-                                selected = isSelected,
-                                onClick = {
-                                    setAppLanguage(context, code)
-                                }
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = label,
-                                fontSize = 16.sp,
-                                color = if (isSelected) Color.White else Color.Gray
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF33333A)))
-
-                    // 2. 當地天氣資訊
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { handleWeatherToggle(!weatherEnabled) }
-                            .padding(vertical = 12.dp, horizontal = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                    // 分類 3：螢幕區塊版面
+                    SettingsCollapsibleCard(
+                        title = stringResource(R.string.settings_cat_layout),
+                        subtitle = currentLayoutSummary,
+                        expanded = layoutExpanded,
+                        onToggle = { layoutExpanded = !layoutExpanded }
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.pref_weather_title),
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Color.White
-                            )
-                            Text(
-                                text = stringResource(R.string.pref_weather_desc),
-                                fontSize = 13.sp,
-                                color = Color.Gray
-                            )
+                        layoutOptions.forEach { (mode, label) ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { onLayoutModeChange(mode) }
+                                    .padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                RadioButton(
+                                    selected = (layoutMode == mode),
+                                    onClick = { onLayoutModeChange(mode) }
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = label,
+                                    fontSize = 15.sp,
+                                    color = if (layoutMode == mode) Color.White else Color.Gray
+                                )
+                            }
                         }
-                        Switch(
-                            checked = weatherEnabled,
-                            onCheckedChange = null
-                        )
                     }
 
-                    if (weatherEnabled) {
+                    // 分類 4：時鐘與側邊顯示（時間格式、電量、日期、轉軸、天氣、行事曆）
+                    SettingsCollapsibleCard(
+                        title = stringResource(R.string.settings_cat_display_widgets),
+                        subtitle = displaySummary,
+                        expanded = displayExpanded,
+                        onToggle = { displayExpanded = !displayExpanded }
+                    ) {
+                        // 12 / 24 小時制切換
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(8.dp))
-                                .clickable { onFahrenheitChange(!isFahrenheit) }
+                                .clickable { on24HourChange(!is24Hour) }
                                 .padding(vertical = 8.dp, horizontal = 4.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
                                 Text(
-                                    text = stringResource(R.string.temp_unit_switch),
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Medium,
+                                    text = stringResource(R.string.pref_24h_title),
+                                    fontSize = 15.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
                                     color = Color.White
                                 )
                                 Text(
-                                    text = if (isFahrenheit) stringResource(R.string.temp_unit_f) else stringResource(R.string.temp_unit_c),
-                                    fontSize = 13.sp,
+                                    text = if (is24Hour) stringResource(R.string.pref_24h_desc_on) else stringResource(R.string.pref_24h_desc_off),
+                                    fontSize = 12.5.sp,
                                     color = Color.Gray
                                 )
                             }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            Switch(checked = is24Hour, onCheckedChange = null)
+                        }
+
+                        // 顯示元素開關 (電量、角落日期、轉軸角度)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { onShowBatteryChange(!showBattery) }
+                                .padding(vertical = 8.dp, horizontal = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
                                 Text(
-                                    text = "°C",
-                                    color = if (!isFahrenheit) Color(0xFF5DAC81) else Color(0xFF75757F),
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Bold
+                                    text = stringResource(R.string.pref_battery_title),
+                                    fontSize = 15.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color.White
                                 )
-
-                                Spacer(modifier = Modifier.width(8.dp))
-
-                                Switch(
-                                    checked = isFahrenheit,
-                                    onCheckedChange = null,
-                                    colors = SwitchDefaults.colors(
-                                        checkedTrackColor = Color(0xFF81C7D4),
-                                        checkedThumbColor = Color(0xFF041E49),
-                                        checkedBorderColor = Color(0xFF81C7D4),
-                                        uncheckedTrackColor = Color(0xFF5DAC81),
-                                        uncheckedThumbColor = Color(0xFF041E49),
-                                        uncheckedBorderColor = Color(0xFF5DAC81)
-                                    )
-                                )
-
-                                Spacer(modifier = Modifier.width(8.dp))
-
                                 Text(
-                                    text = "°F",
-                                    color = if (isFahrenheit) Color(0xFF81C7D4) else Color(0xFF75757F),
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Bold
+                                    text = stringResource(R.string.pref_battery_desc),
+                                    fontSize = 12.5.sp,
+                                    color = Color.Gray
                                 )
                             }
+                            Switch(checked = showBattery, onCheckedChange = null)
                         }
-                    }
 
-                    Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF33333A)))
-
-                    // 3. 行事曆近期行程
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { handleCalendarToggle(!showCalendarEvents) }
-                            .padding(vertical = 12.dp, horizontal = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.pref_calendar_title),
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Color.White
-                            )
-                            Text(
-                                text = stringResource(R.string.pref_calendar_desc),
-                                fontSize = 13.sp,
-                                color = Color.Gray
-                            )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { onShowCornerDateChange(!showCornerDate) }
+                                .padding(vertical = 8.dp, horizontal = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                                Text(
+                                    text = stringResource(R.string.pref_corner_date_title),
+                                    fontSize = 15.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color.White
+                                )
+                                Text(
+                                    text = stringResource(R.string.pref_corner_date_desc),
+                                    fontSize = 12.5.sp,
+                                    color = Color.Gray
+                                )
+                            }
+                            Switch(checked = showCornerDate, onCheckedChange = null)
                         }
-                        Switch(
-                            checked = showCalendarEvents,
-                            onCheckedChange = null
-                        )
-                    }
 
-                    Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF33333A)))
-
-                    // 4. 12 / 24 小時制切換
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { on24HourChange(!is24Hour) }
-                            .padding(vertical = 12.dp, horizontal = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.pref_24h_title),
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Color.White
-                            )
-                            Text(
-                                text = if (is24Hour) stringResource(R.string.pref_24h_desc_on) else stringResource(R.string.pref_24h_desc_off),
-                                fontSize = 13.sp,
-                                color = Color.Gray
-                            )
-                        }
-                        Switch(checked = is24Hour, onCheckedChange = null)
-                    }
-
-                    Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF33333A)))
-
-                    // 5. 顯示元素開關 (電量、角落日期、轉軸角度)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { onShowBatteryChange(!showBattery) }
-                            .padding(vertical = 12.dp, horizontal = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.pref_battery_title),
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Color.White
-                            )
-                            Text(
-                                text = stringResource(R.string.pref_battery_desc),
-                                fontSize = 13.sp,
-                                color = Color.Gray
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .then(
+                                    if (isHingeSupported) {
+                                        Modifier.clickable { onShowHingeAngleChange(!showHingeAngle) }
+                                    } else Modifier
+                                )
+                                .padding(vertical = 8.dp, horizontal = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                                Text(
+                                    text = stringResource(R.string.pref_hinge_title),
+                                    fontSize = 15.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (isHingeSupported) Color.White else Color(0xFF6E6E78)
+                                )
+                                Text(
+                                    text = if (isHingeSupported) {
+                                        stringResource(R.string.pref_hinge_desc)
+                                    } else {
+                                        stringResource(R.string.pref_hinge_unsupported)
+                                    },
+                                    fontSize = 12.5.sp,
+                                    color = if (isHingeSupported) Color.Gray else Color(0xFFE57373)
+                                )
+                            }
+                            Switch(
+                                checked = if (isHingeSupported) showHingeAngle else false,
+                                onCheckedChange = null,
+                                enabled = isHingeSupported
                             )
                         }
-                        Switch(checked = showBattery, onCheckedChange = null)
-                    }
 
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { onShowCornerDateChange(!showCornerDate) }
-                            .padding(vertical = 12.dp, horizontal = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.pref_corner_date_title),
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Color.White
-                            )
-                            Text(
-                                text = stringResource(R.string.pref_corner_date_desc),
-                                fontSize = 13.sp,
-                                color = Color.Gray
+                        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF2E2E3B)))
+
+                        // 當地天氣資訊
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { handleWeatherToggle(!weatherEnabled) }
+                                .padding(vertical = 8.dp, horizontal = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                                Text(
+                                    text = stringResource(R.string.pref_weather_title),
+                                    fontSize = 15.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color.White
+                                )
+                                Text(
+                                    text = stringResource(R.string.pref_weather_desc),
+                                    fontSize = 12.5.sp,
+                                    color = Color.Gray
+                                )
+                            }
+                            Switch(
+                                checked = weatherEnabled,
+                                onCheckedChange = null
                             )
                         }
-                        Switch(checked = showCornerDate, onCheckedChange = null)
-                    }
 
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .then(
-                                if (isHingeSupported) {
-                                    Modifier.clickable { onShowHingeAngleChange(!showHingeAngle) }
-                                } else Modifier
-                            )
-                            .padding(vertical = 12.dp, horizontal = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.pref_hinge_title),
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (isHingeSupported) Color.White else Color(0xFF6E6E78)
-                            )
-                            Text(
-                                text = if (isHingeSupported) {
-                                    stringResource(R.string.pref_hinge_desc)
-                                } else {
-                                    stringResource(R.string.pref_hinge_unsupported)
-                                },
-                                fontSize = 13.sp,
-                                color = if (isHingeSupported) Color.Gray else Color(0xFFE57373)
-                            )
-                        }
-                        Switch(
-                            checked = if (isHingeSupported) showHingeAngle else false,
-                            onCheckedChange = null,
-                            enabled = isHingeSupported
-                        )
-                    }
-
-                    Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF33333A)))
-
-                    // 6. 防烙印開關
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .then(
-                                if (isBurnInSupported) {
-                                    Modifier.clickable { onBurnInProtectionChange(!burnInProtectionEnabled) }
-                                } else Modifier
-                            )
-                            .padding(vertical = 12.dp, horizontal = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.pref_burn_in_title),
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (isBurnInSupported) Color.White else Color(0xFF6E6E78)
-                            )
-                            Text(
-                                text = if (isBurnInSupported) {
-                                    stringResource(R.string.pref_burn_in_desc)
-                                } else {
-                                    stringResource(R.string.pref_burn_in_unsupported)
-                                },
-                                fontSize = 13.sp,
-                                color = if (isBurnInSupported) Color.Gray else Color(0xFFE57373)
-                            )
-                        }
-                        Switch(
-                            checked = if (isBurnInSupported) burnInProtectionEnabled else false,
-                            onCheckedChange = null,
-                            enabled = isBurnInSupported
-                        )
-                    }
-
-                    // 畫面 180° 反轉開關（針對 Moto 等外螢幕倒置設備）
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { onFlipScreen180Change(!flipScreen180) }
-                            .padding(vertical = 12.dp, horizontal = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.pref_flip_180_title),
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Color.White
-                            )
-                            Text(
-                                text = stringResource(R.string.pref_flip_180_desc),
-                                fontSize = 13.sp,
-                                color = Color.Gray
-                            )
-                        }
-                        Switch(
-                            checked = flipScreen180,
-                            onCheckedChange = null
-                        )
-                    }
-
-                    // 全螢幕延伸至挖孔區域開關
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .then(
-                                if (isCutoutSupported) {
-                                    Modifier.clickable { onExtendCutoutChange(!extendCutout) }
-                                } else Modifier
-                            )
-                            .padding(vertical = 12.dp, horizontal = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.pref_cutout_title),
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (isCutoutSupported) Color.White else Color(0xFF6E6E78)
-                            )
-                            Text(
-                                text = if (isCutoutSupported) {
-                                    stringResource(R.string.pref_cutout_desc)
-                                } else {
-                                    stringResource(R.string.pref_cutout_unsupported)
-                                },
-                                fontSize = 13.sp,
-                                color = if (isCutoutSupported) Color.Gray else Color(0xFFE57373)
-                            )
-                        }
-                        Switch(
-                            checked = if (isCutoutSupported) extendCutout else false,
-                            onCheckedChange = null,
-                            enabled = isCutoutSupported
-                        )
-                    }
-
-                    Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF33333A)))
-
-                    // 7. 螢幕亮度手動控制
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { onManualBrightnessChange(!manualBrightness) }
-                            .padding(vertical = 12.dp, horizontal = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.pref_brightness_title),
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Color.White
-                            )
-                            Text(
-                                text = if (manualBrightness) stringResource(R.string.pref_brightness_desc_manual) else stringResource(R.string.pref_brightness_desc_auto),
-                                fontSize = 13.sp,
-                                color = Color.Gray
-                            )
-                        }
-                        Switch(checked = manualBrightness, onCheckedChange = null)
-                    }
-
-                    if (manualBrightness) {
-                        Column(modifier = Modifier.padding(bottom = 12.dp)) {
+                        if (weatherEnabled) {
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { onFahrenheitChange(!isFahrenheit) }
+                                    .padding(vertical = 6.dp, horizontal = 4.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = stringResource(R.string.brightness_value),
-                                    color = Color.LightGray,
-                                    fontSize = 14.sp
-                                )
-                                Text(
-                                    text = "${(brightnessValue * 100).toInt()}%",
-                                    color = Color.White,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                            Slider(
-                                value = brightnessValue,
-                                onValueChange = onBrightnessValueChange,
-                                valueRange = 0.05f..1.0f
-                            )
-                        }
-                    }
-
-                    Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF33333A)))
-
-                    // 8. 螢幕關閉逾時（1 分鐘 ~ 3 小時連續滑軌 + 最右側顯目離群 ∞ 檔位）
-                    TimeoutSliderSection(
-                        timeoutMillis = timeoutMillis,
-                        onTimeoutChange = onTimeoutChange
-                    )
-
-                    Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF33333A)))
-
-                    // 9. 查看使用指南與手勢說明（統一 Greeting 清單）
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { onOpenTutorial() }
-                            .padding(vertical = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.pref_tutorial_title),
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Color.White
-                            )
-                            Text(
-                                text = stringResource(R.string.pref_tutorial_desc),
-                                fontSize = 13.sp,
-                                color = Color.Gray
-                            )
-                        }
-                        Text(
-                            text = "➔",
-                            color = Color(0xFF81C7D4),
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(end = 4.dp)
-                        )
-                    }
-                    Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF33333A)))
-
-                    // 10. 軟體版本與作者 Config 預留區
-                    val uriHandler = LocalUriHandler.current
-                    val pInfo = remember(context) {
-                        try {
-                            context.packageManager.getPackageInfo(context.packageName, 0)
-                        } catch (e: Exception) {
-                            null
-                        }
-                    }
-                    val versionName = pInfo?.versionName ?: "1.0.0"
-                    val versionCode = remember(context) {
-                        try {
-                            if (pInfo != null) {
-                                androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(pInfo)
-                            } else 1L
-                        } catch (e: Exception) {
-                            1L
-                        }
-                    }
-
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Column {
-                            Text(
-                                text = stringResource(R.string.settings_version_title),
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Color.White
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = stringResource(R.string.settings_version_current, versionName, versionCode.toString()),
-                                fontSize = 13.sp,
-                                color = Color.Gray
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            AppUpdateSection(currentVersionName = versionName)
-                        }
-
-                        // 作者資訊 Config 預留區（於 AuthorConfig.kt 填入後自動呈現）
-                        Column {
-                            Text(
-                                text = stringResource(R.string.settings_author_title),
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Color.White
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            if (AuthorConfig.hasAuthorInfo) {
-                                if (AuthorConfig.AUTHOR_NAME.isNotBlank()) {
+                                Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
                                     Text(
-                                        text = AuthorConfig.AUTHOR_NAME,
-                                        fontSize = 13.sp,
-                                        color = Color(0xFFC4C4CC)
+                                        text = stringResource(R.string.temp_unit_switch),
+                                        fontSize = 14.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = Color.White
                                     )
-                                }
-                                if (AuthorConfig.AUTHOR_SUBTITLE.isNotBlank()) {
                                     Text(
-                                        text = AuthorConfig.AUTHOR_SUBTITLE,
-                                        fontSize = 12.sp,
+                                        text = if (isFahrenheit) stringResource(R.string.temp_unit_f) else stringResource(R.string.temp_unit_c),
+                                        fontSize = 12.5.sp,
                                         color = Color.Gray
                                     )
                                 }
-                                if (AuthorConfig.LINKS.isNotEmpty()) {
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        AuthorConfig.LINKS.forEach { link ->
-                                            Surface(
-                                                onClick = { uriHandler.openUri(link.url) },
-                                                shape = RoundedCornerShape(8.dp),
-                                                color = Color(0xFF2C2C34)
-                                            ) {
-                                                Text(
-                                                    text = link.label,
-                                                    color = Color(0xFF81C7D4),
-                                                    fontSize = 12.sp,
-                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                                )
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = "°C",
+                                        color = if (!isFahrenheit) Color(0xFF5DAC81) else Color(0xFF75757F),
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Switch(
+                                        checked = isFahrenheit,
+                                        onCheckedChange = null,
+                                        colors = SwitchDefaults.colors(
+                                            checkedTrackColor = Color(0xFF81C7D4),
+                                            checkedThumbColor = Color(0xFF041E49),
+                                            checkedBorderColor = Color(0xFF81C7D4),
+                                            uncheckedTrackColor = Color(0xFF5DAC81),
+                                            uncheckedThumbColor = Color(0xFF041E49),
+                                            uncheckedBorderColor = Color(0xFF5DAC81)
+                                        )
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = "°F",
+                                        color = if (isFahrenheit) Color(0xFF81C7D4) else Color(0xFF75757F),
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+
+                        // 行事曆近期行程
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { handleCalendarToggle(!showCalendarEvents) }
+                                .padding(vertical = 8.dp, horizontal = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                                Text(
+                                    text = stringResource(R.string.pref_calendar_title),
+                                    fontSize = 15.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color.White
+                                )
+                                Text(
+                                    text = stringResource(R.string.pref_calendar_desc),
+                                    fontSize = 12.5.sp,
+                                    color = Color.Gray
+                                )
+                            }
+                            Switch(
+                                checked = showCalendarEvents,
+                                onCheckedChange = null
+                            )
+                        }
+                    }
+
+                    // 分類 5：螢幕保護與電源（防烙印、180°反轉、挖孔延伸、手動亮度、休眠逾時）
+                    SettingsCollapsibleCard(
+                        title = stringResource(R.string.settings_cat_screen_power),
+                        subtitle = brightnessSummary,
+                        expanded = screenPowerExpanded,
+                        onToggle = { screenPowerExpanded = !screenPowerExpanded }
+                    ) {
+                        // 防烙印開關
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .then(
+                                    if (isBurnInSupported) {
+                                        Modifier.clickable { onBurnInProtectionChange(!burnInProtectionEnabled) }
+                                    } else Modifier
+                                )
+                                .padding(vertical = 8.dp, horizontal = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                                Text(
+                                    text = stringResource(R.string.pref_burn_in_title),
+                                    fontSize = 15.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (isBurnInSupported) Color.White else Color(0xFF6E6E78)
+                                )
+                                Text(
+                                    text = if (isBurnInSupported) {
+                                        stringResource(R.string.pref_burn_in_desc)
+                                    } else {
+                                        stringResource(R.string.pref_burn_in_unsupported)
+                                    },
+                                    fontSize = 12.5.sp,
+                                    color = if (isBurnInSupported) Color.Gray else Color(0xFFE57373)
+                                )
+                            }
+                            Switch(
+                                checked = if (isBurnInSupported) burnInProtectionEnabled else false,
+                                onCheckedChange = null,
+                                enabled = isBurnInSupported
+                            )
+                        }
+
+                        // 畫面 180° 反轉開關
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { onFlipScreen180Change(!flipScreen180) }
+                                .padding(vertical = 8.dp, horizontal = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                                Text(
+                                    text = stringResource(R.string.pref_flip_180_title),
+                                    fontSize = 15.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color.White
+                                )
+                                Text(
+                                    text = stringResource(R.string.pref_flip_180_desc),
+                                    fontSize = 12.5.sp,
+                                    color = Color.Gray
+                                )
+                            }
+                            Switch(
+                                checked = flipScreen180,
+                                onCheckedChange = null
+                            )
+                        }
+
+                        // 全螢幕延伸至挖孔區域開關
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .then(
+                                    if (isCutoutSupported) {
+                                        Modifier.clickable { onExtendCutoutChange(!extendCutout) }
+                                    } else Modifier
+                                )
+                                .padding(vertical = 8.dp, horizontal = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                                Text(
+                                    text = stringResource(R.string.pref_cutout_title),
+                                    fontSize = 15.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (isCutoutSupported) Color.White else Color(0xFF6E6E78)
+                                )
+                                Text(
+                                    text = if (isCutoutSupported) {
+                                        stringResource(R.string.pref_cutout_desc)
+                                    } else {
+                                        stringResource(R.string.pref_cutout_unsupported)
+                                    },
+                                    fontSize = 12.5.sp,
+                                    color = if (isCutoutSupported) Color.Gray else Color(0xFFE57373)
+                                )
+                            }
+                            Switch(
+                                checked = if (isCutoutSupported) extendCutout else false,
+                                onCheckedChange = null,
+                                enabled = isCutoutSupported
+                            )
+                        }
+
+                        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF2E2E3B)))
+
+                        // 螢幕亮度手動控制
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { onManualBrightnessChange(!manualBrightness) }
+                                .padding(vertical = 8.dp, horizontal = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                                Text(
+                                    text = stringResource(R.string.pref_brightness_title),
+                                    fontSize = 15.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color.White
+                                )
+                                Text(
+                                    text = if (manualBrightness) stringResource(R.string.pref_brightness_desc_manual) else stringResource(R.string.pref_brightness_desc_auto),
+                                    fontSize = 12.5.sp,
+                                    color = Color.Gray
+                                )
+                            }
+                            Switch(checked = manualBrightness, onCheckedChange = null)
+                        }
+
+                        if (manualBrightness) {
+                            Column(modifier = Modifier.padding(bottom = 6.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.brightness_value),
+                                        color = Color.LightGray,
+                                        fontSize = 13.5.sp
+                                    )
+                                    Text(
+                                        text = "${(brightnessValue * 100).toInt()}%",
+                                        color = Color.White,
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                                Slider(
+                                    value = brightnessValue,
+                                    onValueChange = onBrightnessValueChange,
+                                    valueRange = 0.05f..1.0f
+                                )
+                            }
+                        }
+
+                        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF2E2E3B)))
+
+                        // 螢幕關閉逾時滑桿
+                        TimeoutSliderSection(
+                            timeoutMillis = timeoutMillis,
+                            onTimeoutChange = onTimeoutChange
+                        )
+                    }
+
+                    // 分類 6：語言設定
+                    SettingsCollapsibleCard(
+                        title = stringResource(R.string.settings_cat_language),
+                        subtitle = currentLanguageSummary,
+                        expanded = languageExpanded,
+                        onToggle = { languageExpanded = !languageExpanded }
+                    ) {
+                        languageOptions.forEach { (code, label) ->
+                            val isSelected = when (code) {
+                                "system" -> currentLang == "system"
+                                "zh-TW" -> currentLang.startsWith("zh-TW") || currentLang.startsWith("zh-Hant")
+                                "zh-CN" -> currentLang.startsWith("zh-CN") || currentLang.startsWith("zh-Hans")
+                                "ja" -> currentLang.startsWith("ja")
+                                "en" -> currentLang.startsWith("en")
+                                else -> false
+                            }
+
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { setAppLanguage(context, code) }
+                                    .padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                RadioButton(
+                                    selected = isSelected,
+                                    onClick = { setAppLanguage(context, code) }
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = label,
+                                    fontSize = 15.sp,
+                                    color = if (isSelected) Color.White else Color.Gray
+                                )
+                            }
+                        }
+                    }
+
+                    // 分類 7：指南、版本與作者
+                    val uriHandler = LocalUriHandler.current
+                    SettingsCollapsibleCard(
+                        title = stringResource(R.string.settings_cat_about),
+                        subtitle = "v$versionName",
+                        expanded = aboutExpanded,
+                        onToggle = { aboutExpanded = !aboutExpanded }
+                    ) {
+                        // 查看使用指南與手勢說明
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { onOpenTutorial() }
+                                .padding(vertical = 8.dp, horizontal = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                                Text(
+                                    text = stringResource(R.string.pref_tutorial_title),
+                                    fontSize = 15.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color.White
+                                )
+                                Text(
+                                    text = stringResource(R.string.pref_tutorial_desc),
+                                    fontSize = 12.5.sp,
+                                    color = Color.Gray
+                                )
+                            }
+                            Text(
+                                text = "➔",
+                                color = Color(0xFF81C7D4),
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(end = 4.dp)
+                            )
+                        }
+
+                        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF2E2E3B)))
+
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 6.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Column {
+                                Text(
+                                    text = stringResource(R.string.settings_version_title),
+                                    fontSize = 15.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color.White
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = stringResource(R.string.settings_version_current, versionName, versionCode.toString()),
+                                    fontSize = 12.5.sp,
+                                    color = Color.Gray
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                AppUpdateSection(currentVersionName = versionName)
+                            }
+
+                            Column {
+                                Text(
+                                    text = stringResource(R.string.settings_author_title),
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color.White
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                if (AuthorConfig.hasAuthorInfo) {
+                                    if (AuthorConfig.AUTHOR_NAME.isNotBlank()) {
+                                        Text(
+                                            text = AuthorConfig.AUTHOR_NAME,
+                                            fontSize = 13.sp,
+                                            color = Color(0xFFC4C4CC)
+                                        )
+                                    }
+                                    if (AuthorConfig.AUTHOR_SUBTITLE.isNotBlank()) {
+                                        Text(
+                                            text = AuthorConfig.AUTHOR_SUBTITLE,
+                                            fontSize = 12.sp,
+                                            color = Color.Gray
+                                        )
+                                    }
+                                    if (AuthorConfig.LINKS.isNotEmpty()) {
+                                        Spacer(modifier = Modifier.height(6.dp))
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            AuthorConfig.LINKS.forEach { link ->
+                                                Surface(
+                                                    onClick = { uriHandler.openUri(link.url) },
+                                                    shape = RoundedCornerShape(8.dp),
+                                                    color = Color(0xFF2C2C34)
+                                                ) {
+                                                    Text(
+                                                        text = link.label,
+                                                        color = Color(0xFF81C7D4),
+                                                        fontSize = 12.sp,
+                                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                                    )
+                                                }
                                             }
                                         }
                                     }
+                                } else {
+                                    Text(
+                                        text = stringResource(R.string.settings_author_placeholder),
+                                        fontSize = 13.sp,
+                                        color = Color(0xFF70707A)
+                                    )
                                 }
-                            } else {
-                                Text(
-                                    text = stringResource(R.string.settings_author_placeholder),
-                                    fontSize = 13.sp,
-                                    color = Color(0xFF70707A)
-                                )
                             }
                         }
                     }

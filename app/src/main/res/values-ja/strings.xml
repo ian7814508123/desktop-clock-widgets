@@ -268,4 +268,15 @@
     <string name="pref_gradual_volume_title">徐々に音量を上げる</string>
     <string name="pref_gradual_volume_off">オフ</string>
     <string name="pref_gradual_volume_sec">%1$d 秒</string>
+
+    <!-- 設定折りたたみカテゴリ -->
+    <string name="settings_cat_permissions">権限管理</string>
+    <string name="settings_cat_permissions_all_ok">必要な権限はすべて許可済み</string>
+    <string name="settings_cat_permissions_action_needed">未許可の権限があります</string>
+    <string name="settings_cat_alarm_sound">アラーム・タイマー音</string>
+    <string name="settings_cat_layout">画面レイアウト</string>
+    <string name="settings_cat_display_widgets">時計とサイド情報</string>
+    <string name="settings_cat_screen_power">画面保護と電源</string>
+    <string name="settings_cat_language">言語設定</string>
+    <string name="settings_cat_about">ガイド・バージョン・作者</string>
 </resources>

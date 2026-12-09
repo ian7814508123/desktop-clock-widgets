@@ -268,4 +268,15 @@
     <string name="pref_gradual_volume_off">關閉</string>
     <string name="pref_gradual_volume_sec">%1$d 秒</string>
 
+    <!-- 設定收合分類標題 -->
+    <string name="settings_cat_permissions">權限管理</string>
+    <string name="settings_cat_permissions_all_ok">所需權限皆已授權</string>
+    <string name="settings_cat_permissions_action_needed">尚有未授權項目</string>
+    <string name="settings_cat_alarm_sound">鬧鐘與計時器音效</string>
+    <string name="settings_cat_layout">螢幕區塊版面</string>
+    <string name="settings_cat_display_widgets">時鐘與側邊顯示</string>
+    <string name="settings_cat_screen_power">螢幕保護與電源</string>
+    <string name="settings_cat_language">語言設定</string>
+    <string name="settings_cat_about">指南、版本與作者</string>
+
 </resources>

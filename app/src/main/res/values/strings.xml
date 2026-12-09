@@ -268,4 +268,15 @@
     <string name="pref_gradual_volume_off">Off</string>
     <string name="pref_gradual_volume_sec">%1$ds</string>
 
+    <!-- Collapsible Settings Categories -->
+    <string name="settings_cat_permissions">Permissions</string>
+    <string name="settings_cat_permissions_all_ok">All required permissions granted</string>
+    <string name="settings_cat_permissions_action_needed">Action needed</string>
+    <string name="settings_cat_alarm_sound">Alarm &amp; Timer Sound</string>
+    <string name="settings_cat_layout">Screen Layout</string>
+    <string name="settings_cat_display_widgets">Clock &amp; Side Info</string>
+    <string name="settings_cat_screen_power">Screen Protection &amp; Power</string>
+    <string name="settings_cat_language">Language</string>
+    <string name="settings_cat_about">Guide, Version &amp; Author</string>
+
 </resources>

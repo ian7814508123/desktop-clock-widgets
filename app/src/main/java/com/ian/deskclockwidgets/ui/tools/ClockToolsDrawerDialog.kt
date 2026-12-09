@@ -8,6 +8,11 @@ import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -215,7 +220,102 @@ fun ClockToolsDrawerDialog(
 }
 
 /**
- * 設定分頁中的「鬧鐘、通知與聲音」區塊（權限狀態檢查＋一鍵前往設定＋鈴聲／貪睡／漸強音量／震動預設）。
+ * 共用的設定分類收合卡片（點擊標頭流暢展開／收合，收合狀態仍顯示精簡摘要與狀態圓點）。
+ */
+@Composable
+fun SettingsCollapsibleCard(
+    title: String,
+    subtitle: String = "",
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    statusDotColor: Color? = null,
+    content: @Composable () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = Color(0xFF1D1D26),
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (expanded) Color(0xFF81C7D4).copy(alpha = 0.55f) else Color(0xFF2D2D3B)
+        ),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onToggle)
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (statusDotColor != null) {
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(statusDotColor)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                        }
+                        Text(
+                            text = title,
+                            color = if (expanded) Color(0xFF81C7D4) else Color.White,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    if (subtitle.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = subtitle,
+                            color = Color(0xFF9696A8),
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                Text(
+                    text = if (expanded) "▲" else "▼",
+                    color = if (expanded) Color(0xFF81C7D4) else Color(0xFF8C8C9E),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            AnimatedVisibility(
+                visible = expanded,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(Color(0xFF2E2E3B))
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    content()
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 設定分頁中的「權限管理」與「鬧鐘與計時器音效」兩張獨立收合卡片。
  */
 @Composable
 fun ToolsPermissionsAndSoundSection(
@@ -225,6 +325,9 @@ fun ToolsPermissionsAndSoundSection(
     val scope = rememberCoroutineScope()
     val lifecycleOwner = LocalLifecycleOwner.current
     val settings by repository.settingsFlow.collectAsState(initial = ClockToolsSettings())
+
+    var permissionsExpanded by remember { mutableStateOf(false) }
+    var alarmSoundExpanded by remember { mutableStateOf(false) }
 
     var hasNotifPerm by remember { mutableStateOf(ToolNotificationManager.hasNotificationPermission(context)) }
     var hasExactAlarm by remember { mutableStateOf(ToolNotificationManager.canScheduleExactAlarms(context)) }
@@ -289,131 +392,145 @@ fun ToolsPermissionsAndSoundSection(
         runCatching { defaultRingtoneLauncher.launch(intent) }
     }
 
+    val allPermissionsGranted = hasNotifPerm && hasExactAlarm && hasFullScreen
+    val gradualSummary = if (settings.gradualVolumeSeconds == 0) {
+        stringResource(R.string.pref_gradual_volume_off)
+    } else {
+        stringResource(R.string.pref_gradual_volume_sec, settings.gradualVolumeSeconds)
+    }
+    val soundSummary = "${stringResource(R.string.pref_snooze_duration_title)} ${stringResource(R.string.timer_preset_min, settings.snoozeMinutes)} · ${stringResource(R.string.pref_gradual_volume_title)} $gradualSummary"
+
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Text(
-            text = stringResource(R.string.pref_tools_section_title),
-            fontSize = 18.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = Color(0xFF81C7D4)
-        )
-
-        PermissionStatusRow(
-            title = stringResource(R.string.pref_notif_perm_title),
+        // 1. 權限管理收合卡
+        SettingsCollapsibleCard(
+            title = stringResource(R.string.settings_cat_permissions),
             subtitle = stringResource(
-                if (hasNotifPerm) R.string.pref_notif_perm_granted else R.string.pref_notif_perm_denied
+                if (allPermissionsGranted) R.string.settings_cat_permissions_all_ok else R.string.settings_cat_permissions_action_needed
             ),
-            granted = hasNotifPerm,
-            actionLabel = stringResource(
-                if (hasNotifPerm) R.string.pref_perm_action_settings else R.string.pref_perm_action_grant
-            ),
-            onActionClick = {
-                if (!hasNotifPerm && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                } else {
-                    ToolNotificationManager.openNotificationSettings(context)
-                }
-            }
-        )
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            expanded = permissionsExpanded,
+            onToggle = { permissionsExpanded = !permissionsExpanded },
+            statusDotColor = if (allPermissionsGranted) Color(0xFF5DAC81) else Color(0xFFF26D7D)
+        ) {
             PermissionStatusRow(
-                title = stringResource(R.string.pref_exact_alarm_title),
+                title = stringResource(R.string.pref_notif_perm_title),
                 subtitle = stringResource(
-                    if (hasExactAlarm) R.string.pref_exact_alarm_granted else R.string.pref_exact_alarm_denied
+                    if (hasNotifPerm) R.string.pref_notif_perm_granted else R.string.pref_notif_perm_denied
                 ),
-                granted = hasExactAlarm,
-                actionLabel = stringResource(R.string.pref_perm_action_settings),
-                onActionClick = { ToolNotificationManager.openExactAlarmSettings(context) }
-            )
-        }
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            PermissionStatusRow(
-                title = stringResource(R.string.pref_fullscreen_intent_title),
-                subtitle = stringResource(
-                    if (hasFullScreen) R.string.pref_fullscreen_intent_granted else R.string.pref_fullscreen_intent_denied
+                granted = hasNotifPerm,
+                actionLabel = stringResource(
+                    if (hasNotifPerm) R.string.pref_perm_action_settings else R.string.pref_perm_action_grant
                 ),
-                granted = hasFullScreen,
-                actionLabel = stringResource(R.string.pref_perm_action_settings),
-                onActionClick = { ToolNotificationManager.openFullScreenIntentSettings(context) }
-            )
-        }
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(8.dp))
-                .clickable {
-                    scope.launch {
-                        repository.updateSettings { it.copy(vibrateEnabled = !it.vibrateEnabled) }
+                onActionClick = {
+                    if (!hasNotifPerm && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        ToolNotificationManager.openNotificationSettings(context)
                     }
                 }
-                .padding(vertical = 8.dp, horizontal = 4.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                Text(
-                    text = stringResource(R.string.pref_tool_vibrate_title),
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color.White
-                )
-                Text(
-                    text = stringResource(R.string.pref_tool_vibrate_desc),
-                    fontSize = 13.sp,
-                    color = Color.Gray
+            )
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                PermissionStatusRow(
+                    title = stringResource(R.string.pref_exact_alarm_title),
+                    subtitle = stringResource(
+                        if (hasExactAlarm) R.string.pref_exact_alarm_granted else R.string.pref_exact_alarm_denied
+                    ),
+                    granted = hasExactAlarm,
+                    actionLabel = stringResource(R.string.pref_perm_action_settings),
+                    onActionClick = { ToolNotificationManager.openExactAlarmSettings(context) }
                 )
             }
-            Switch(
-                checked = settings.vibrateEnabled,
-                onCheckedChange = null
-            )
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                PermissionStatusRow(
+                    title = stringResource(R.string.pref_fullscreen_intent_title),
+                    subtitle = stringResource(
+                        if (hasFullScreen) R.string.pref_fullscreen_intent_granted else R.string.pref_fullscreen_intent_denied
+                    ),
+                    granted = hasFullScreen,
+                    actionLabel = stringResource(R.string.pref_perm_action_settings),
+                    onActionClick = { ToolNotificationManager.openFullScreenIntentSettings(context) }
+                )
+            }
         }
 
-        // 預設鬧鐘鈴聲
-        SettingsRingtoneRow(
-            title = stringResource(R.string.pref_default_alarm_ringtone),
-            subtitle = resolveRingtoneDisplayTitle(context, settings.defaultAlarmRingtoneUri),
-            onClick = { launchRingtonePicker(isAlarm = true, currentUriStr = settings.defaultAlarmRingtoneUri) }
-        )
-
-        // 預設計時器鈴聲
-        SettingsRingtoneRow(
-            title = stringResource(R.string.pref_default_timer_ringtone),
-            subtitle = resolveRingtoneDisplayTitle(context, settings.defaultTimerRingtoneUri),
-            onClick = { launchRingtonePicker(isAlarm = false, currentUriStr = settings.defaultTimerRingtoneUri) }
-        )
-
-        // 貪睡時長
-        SettingsChipSelectorRow(
-            title = stringResource(R.string.pref_snooze_duration_title),
-            options = listOf(5, 10, 15, 20).map { mins -> mins to stringResource(R.string.timer_preset_min, mins) },
-            selected = settings.snoozeMinutes,
-            onSelect = { mins ->
-                scope.launch { repository.updateSettings { it.copy(snoozeMinutes = mins) } }
+        // 2. 鬧鐘與計時器音效收合卡
+        SettingsCollapsibleCard(
+            title = stringResource(R.string.settings_cat_alarm_sound),
+            subtitle = soundSummary,
+            expanded = alarmSoundExpanded,
+            onToggle = { alarmSoundExpanded = !alarmSoundExpanded }
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable {
+                        scope.launch {
+                            repository.updateSettings { it.copy(vibrateEnabled = !it.vibrateEnabled) }
+                        }
+                    }
+                    .padding(vertical = 6.dp, horizontal = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text(
+                        text = stringResource(R.string.pref_tool_vibrate_title),
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White
+                    )
+                    Text(
+                        text = stringResource(R.string.pref_tool_vibrate_desc),
+                        fontSize = 12.5.sp,
+                        color = Color.Gray
+                    )
+                }
+                Switch(
+                    checked = settings.vibrateEnabled,
+                    onCheckedChange = null
+                )
             }
-        )
 
-        // 漸強音量秒數
-        SettingsChipSelectorRow(
-            title = stringResource(R.string.pref_gradual_volume_title),
-            options = listOf(
-                0 to stringResource(R.string.pref_gradual_volume_off),
-                15 to stringResource(R.string.pref_gradual_volume_sec, 15),
-                30 to stringResource(R.string.pref_gradual_volume_sec, 30),
-                60 to stringResource(R.string.pref_gradual_volume_sec, 60)
-            ),
-            selected = settings.gradualVolumeSeconds,
-            onSelect = { sec ->
-                scope.launch { repository.updateSettings { it.copy(gradualVolumeSeconds = sec) } }
-            }
-        )
+            SettingsRingtoneRow(
+                title = stringResource(R.string.pref_default_alarm_ringtone),
+                subtitle = resolveRingtoneDisplayTitle(context, settings.defaultAlarmRingtoneUri),
+                onClick = { launchRingtonePicker(isAlarm = true, currentUriStr = settings.defaultAlarmRingtoneUri) }
+            )
+
+            SettingsRingtoneRow(
+                title = stringResource(R.string.pref_default_timer_ringtone),
+                subtitle = resolveRingtoneDisplayTitle(context, settings.defaultTimerRingtoneUri),
+                onClick = { launchRingtonePicker(isAlarm = false, currentUriStr = settings.defaultTimerRingtoneUri) }
+            )
+
+            SettingsChipSelectorRow(
+                title = stringResource(R.string.pref_snooze_duration_title),
+                options = listOf(5, 10, 15, 20).map { mins -> mins to stringResource(R.string.timer_preset_min, mins) },
+                selected = settings.snoozeMinutes,
+                onSelect = { mins ->
+                    scope.launch { repository.updateSettings { it.copy(snoozeMinutes = mins) } }
+                }
+            )
+
+            SettingsChipSelectorRow(
+                title = stringResource(R.string.pref_gradual_volume_title),
+                options = listOf(
+                    0 to stringResource(R.string.pref_gradual_volume_off),
+                    15 to stringResource(R.string.pref_gradual_volume_sec, 15),
+                    30 to stringResource(R.string.pref_gradual_volume_sec, 30),
+                    60 to stringResource(R.string.pref_gradual_volume_sec, 60)
+                ),
+                selected = settings.gradualVolumeSeconds,
+                onSelect = { sec ->
+                    scope.launch { repository.updateSettings { it.copy(gradualVolumeSeconds = sec) } }
+                }
+            )
+        }
     }
 }
 
