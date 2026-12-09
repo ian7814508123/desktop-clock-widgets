@@ -145,7 +145,16 @@
     <string name="widget_editor_title">Widget Editor</string>
     <string name="widget_editor_save">Apply to Home Screen</string>
     <string name="widget_editor_lock_on">Locked (Tap disabled on home screen)</string>
+    <string name="widget_editor_lock_on_tools">Locked (Tap → Clock Tools • Long-press to edit)</string>
+    <string name="widget_editor_lock_on_app">Locked (Tap → Desk Clock • Long-press to edit)</string>
+    <string name="widget_editor_lock_on_disabled">Locked (Tap disabled • Long-press to edit)</string>
     <string name="widget_editor_lock_off">Unlocked (Tap widget to edit)</string>
+    <string name="widget_editor_open_tools_desc">Open Alarm, Timer &amp; Stopwatch</string>
+    <string name="widget_locked_tap_section_title">Locked Widget Tap Action</string>
+    <string name="widget_locked_tap_hint">When locked, long-press the widget on your home screen and tap the edit icon to customize anytime.</string>
+    <string name="widget_locked_tap_open_tools">Open Tools Center (Recommended)</string>
+    <string name="widget_locked_tap_open_app">Open Fullscreen Desk Clock</string>
+    <string name="widget_locked_tap_disabled">Disabled (Prevent accidental tap)</string>
 
     <string name="legacy_android_dialog_title">Legacy Android Compatibility Notice</string>
     <string name="legacy_android_dialog_desc">Your device is running Android 12 or earlier. Some features that rely on newer system APIs will be unavailable or limited:\n\n• Foldable Sensing: Hinge angle and auto cover-screen switching require Android 11+. Standard display mode will be used.\n• Burn-in Pixel Grid Protection: RuntimeShader requires Android 13 or later.\n• Cutout Black Bar Toggle: Display cutout insets require Android 9.0 or later.\n• Weather Location: Older versions rely on cached system location. Open a Maps app once if weather fails to update.</string>
@@ -267,5 +276,16 @@
     <string name="pref_gradual_volume_title">Gradually Increase Volume</string>
     <string name="pref_gradual_volume_off">Off</string>
     <string name="pref_gradual_volume_sec">%1$ds</string>
+
+    <!-- Collapsible Settings Categories -->
+    <string name="settings_cat_permissions">Permissions</string>
+    <string name="settings_cat_permissions_all_ok">All required permissions granted</string>
+    <string name="settings_cat_permissions_action_needed">Action needed</string>
+    <string name="settings_cat_alarm_sound">Alarm &amp; Timer Sound</string>
+    <string name="settings_cat_layout">Screen Layout</string>
+    <string name="settings_cat_display_widgets">Clock &amp; Side Info</string>
+    <string name="settings_cat_screen_power">Screen Protection &amp; Power</string>
+    <string name="settings_cat_language">Language</string>
+    <string name="settings_cat_about">Guide, Version &amp; Author</string>
 
 </resources>

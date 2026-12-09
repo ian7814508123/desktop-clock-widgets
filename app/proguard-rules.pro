@@ -26,3 +26,8 @@
 -keep class * extends androidx.work.ListenableWorker {
     public <init>(android.content.Context, androidx.work.WorkerParameters);
 }
+
+# 6. 保留 Glance ActionCallback 實作類別與無參數建構子（桌面 Widget 零跳轉控制）
+-keep class * implements androidx.glance.appwidget.action.ActionCallback {
+    public <init>();
+}

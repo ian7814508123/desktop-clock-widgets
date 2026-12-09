@@ -153,6 +153,7 @@ fun StopwatchTabScreen(
 
         BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
             val isWideLandscape = maxWidth >= 520.dp && maxWidth > maxHeight
+            val isCompactHeight = maxHeight < 260.dp
 
             if (isWideLandscape) {
                 Row(
@@ -171,13 +172,13 @@ fun StopwatchTabScreen(
                         StopwatchTimeReadout(
                             formatted = formattedMain,
                             isRunning = state.isRunning,
-                            compact = maxHeight < 260.dp
+                            compact = isCompactHeight
                         )
-                        Spacer(modifier = Modifier.height(if (maxHeight < 260.dp) 12.dp else 22.dp))
+                        Spacer(modifier = Modifier.height(if (isCompactHeight) 12.dp else 22.dp))
                         StopwatchControlButtons(
                             isRunning = state.isRunning,
                             hasElapsed = hasElapsed,
-                            compact = maxHeight < 260.dp,
+                            compact = isCompactHeight,
                             onPrimaryToggle = onPrimaryToggle,
                             onReset = onReset,
                             onLap = onLap

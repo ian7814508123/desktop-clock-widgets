@@ -793,7 +793,8 @@ class ClockToolsRepository(private val context: Context) {
                     },
                     isCountDown = true,
                     staticLabel = if (primaryTimer.isRinging) "00:00" else formatTimerMillis(rem),
-                    targetTab = ClockToolTab.TIMER
+                    targetTab = ClockToolTab.TIMER,
+                    entityId = primaryTimer.id
                 )
             )
         }

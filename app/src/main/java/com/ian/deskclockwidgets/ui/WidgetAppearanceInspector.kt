@@ -79,6 +79,13 @@ enum class WidgetEditTarget(val label: String) {
     SIDE_WIDGET("小工具")
 }
 
+enum class ToolBadgePreviewMode {
+    ALARM_PILL,
+    LIVE_PILL,
+    MULTI_ICONS,
+    IDLE_LAUNCHER
+}
+
 private data class ColorSwatchOption(
     val label: String,
     val argb: Int
@@ -126,7 +133,7 @@ fun WidgetAppearancePreview(
     dynamicPalette: WidgetDynamicPalette?,
     selectedTarget: WidgetEditTarget,
     onSelectTarget: (WidgetEditTarget) -> Unit,
-    previewMultiToolBadge: Boolean = false,
+    toolBadgePreviewMode: ToolBadgePreviewMode = ToolBadgePreviewMode.LIVE_PILL,
     modifier: Modifier = Modifier
 ) {
     val showSideOnly = isSmallPreview && config.smallWidgetContent == SmallWidgetContent.SIDE_WIDGET
@@ -164,7 +171,7 @@ fun WidgetAppearancePreview(
                     showCornerDate = showCornerDate,
                     showBattery = showBattery,
                     showToolStatus = showToolStatus,
-                    previewMultiToolBadge = previewMultiToolBadge,
+                    toolBadgePreviewMode = toolBadgePreviewMode,
                     selectedTarget = selectedTarget,
                     onSelectTarget = onSelectTarget,
                     modifier = Modifier
@@ -184,7 +191,7 @@ fun WidgetAppearancePreview(
                         showCornerDate = showCornerDate,
                         showBattery = showBattery,
                         showToolStatus = showToolStatus,
-                        previewMultiToolBadge = previewMultiToolBadge,
+                        toolBadgePreviewMode = toolBadgePreviewMode,
                         selectedTarget = selectedTarget,
                         onSelectTarget = onSelectTarget,
                         modifier = Modifier
@@ -232,7 +239,7 @@ fun WidgetAppearancePreview(
                         showCornerDate = showCornerDate,
                         showBattery = showBattery,
                         showToolStatus = showToolStatus,
-                        previewMultiToolBadge = previewMultiToolBadge,
+                        toolBadgePreviewMode = toolBadgePreviewMode,
                         selectedTarget = selectedTarget,
                         onSelectTarget = onSelectTarget,
                         modifier = Modifier
@@ -254,7 +261,7 @@ private fun AppearanceClockPanePreview(
     showCornerDate: Boolean,
     showBattery: Boolean,
     showToolStatus: Boolean,
-    previewMultiToolBadge: Boolean,
+    toolBadgePreviewMode: ToolBadgePreviewMode,
     selectedTarget: WidgetEditTarget,
     onSelectTarget: (WidgetEditTarget) -> Unit,
     modifier: Modifier = Modifier
@@ -428,22 +435,112 @@ private fun AppearanceClockPanePreview(
                     .clickable { onSelectTarget(WidgetEditTarget.TOOL_STATUS) }
                     .padding(2.dp)
             ) {
-                if (previewMultiToolBadge) {
-                    val icons = remember(
-                        config.toolBadgeColorMode,
-                        config.toolBadgeCustomColorArgb,
-                        config.toolBadgeBgOpacity,
-                        config.toolBadgeScalePercent,
-                        config.textShadowEnabled,
-                        dateTextColorArgb,
-                        isLightBg,
-                        density
-                    ) {
-                        listOf(ActiveToolKind.ALARM, ActiveToolKind.TIMER, ActiveToolKind.STOPWATCH).map { kind ->
-                            val accent = ClockFaceBitmapRenderer.resolveToolAccentColorArgb(kind, config, dateTextColorArgb)
-                            ClockFaceBitmapRenderer.renderToolCircleIconBitmap(
+                when (toolBadgePreviewMode) {
+                    ToolBadgePreviewMode.IDLE_LAUNCHER -> {
+                        val launcherAccent = if (
+                            config.toolBadgeColorMode == ToolBadgeColorMode.CUSTOM &&
+                            config.toolBadgeCustomColorArgb != WIDGET_COLOR_DEFAULT
+                        ) {
+                            config.toolBadgeCustomColorArgb
+                        } else {
+                            dateTextColorArgb
+                        }
+                        val launcherBmp = remember(
+                            launcherAccent,
+                            config.toolBadgeBgOpacity,
+                            config.toolBadgeScalePercent,
+                            config.textShadowEnabled,
+                            isLightBg,
+                            density
+                        ) {
+                            ClockFaceBitmapRenderer.renderToolLauncherMiniButtonBitmap(
+                                accentColorArgb = launcherAccent,
+                                bgOpacityPercent = config.toolBadgeBgOpacity,
+                                isLightBg = isLightBg,
+                                density = density,
+                                scalePercent = config.toolBadgeScalePercent,
+                                textShadowEnabled = config.textShadowEnabled
+                            )
+                        }
+                        Image(
+                            bitmap = launcherBmp.asImageBitmap(),
+                            contentDescription = "Tool Launcher Preview",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.size((22f * badgeScale).dp)
+                        )
+                    }
+                    ToolBadgePreviewMode.MULTI_ICONS -> {
+                        val icons = remember(
+                            config.toolBadgeColorMode,
+                            config.toolBadgeCustomColorArgb,
+                            config.toolBadgeBgOpacity,
+                            config.toolBadgeScalePercent,
+                            config.textShadowEnabled,
+                            dateTextColorArgb,
+                            isLightBg,
+                            density
+                        ) {
+                            listOf(ActiveToolKind.ALARM, ActiveToolKind.TIMER, ActiveToolKind.STOPWATCH).map { kind ->
+                                val accent = ClockFaceBitmapRenderer.resolveToolAccentColorArgb(kind, config, dateTextColorArgb)
+                                ClockFaceBitmapRenderer.renderToolCircleIconBitmap(
+                                    context = context,
+                                    kind = kind,
+                                    accentColorArgb = accent,
+                                    bgOpacityPercent = config.toolBadgeBgOpacity,
+                                    isLightBg = isLightBg,
+                                    density = density,
+                                    scalePercent = config.toolBadgeScalePercent,
+                                    textShadowEnabled = config.textShadowEnabled
+                                )
+                            }
+                        }
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            icons.forEach { iconBmp ->
+                                Image(
+                                    bitmap = iconBmp.asImageBitmap(),
+                                    contentDescription = "Tool Icon Preview",
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.size((24f * badgeScale).dp)
+                                )
+                            }
+                        }
+                    }
+                    ToolBadgePreviewMode.ALARM_PILL,
+                    ToolBadgePreviewMode.LIVE_PILL -> {
+                        val sampleKind = if (toolBadgePreviewMode == ToolBadgePreviewMode.ALARM_PILL) {
+                            ActiveToolKind.ALARM
+                        } else {
+                            ActiveToolKind.STOPWATCH
+                        }
+                        val sampleLabel = when (sampleKind) {
+                            ActiveToolKind.ALARM -> if (config.alarmBadgeDisplayMode == AlarmBadgeDisplayMode.RING_TIME) "07:00" else "-1:30"
+                            else -> "00:30"
+                        }
+                        val accent = remember(
+                            sampleKind,
+                            config.toolBadgeColorMode,
+                            config.toolBadgeCustomColorArgb,
+                            dateTextColorArgb
+                        ) {
+                            ClockFaceBitmapRenderer.resolveToolAccentColorArgb(sampleKind, config, dateTextColorArgb)
+                        }
+                        val pillBmp = remember(
+                            sampleKind,
+                            sampleLabel,
+                            accent,
+                            config.toolBadgeBgOpacity,
+                            config.toolBadgeScalePercent,
+                            config.textShadowEnabled,
+                            isLightBg,
+                            density
+                        ) {
+                            ClockFaceBitmapRenderer.renderToolStatusPillBitmap(
                                 context = context,
-                                kind = kind,
+                                kind = sampleKind,
+                                labelText = sampleLabel,
                                 accentColorArgb = accent,
                                 bgOpacityPercent = config.toolBadgeBgOpacity,
                                 isLightBg = isLightBg,
@@ -452,57 +549,50 @@ private fun AppearanceClockPanePreview(
                                 textShadowEnabled = config.textShadowEnabled
                             )
                         }
-                    }
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        icons.forEach { iconBmp ->
+                        val showQuickTogglePreview = sampleKind != ActiveToolKind.ALARM && config.enableWidgetQuickToggle
+                        val toggleBmp = remember(
+                            showQuickTogglePreview,
+                            accent,
+                            config.toolBadgeBgOpacity,
+                            config.toolBadgeScalePercent,
+                            config.textShadowEnabled,
+                            isLightBg,
+                            density
+                        ) {
+                            if (showQuickTogglePreview) {
+                                ClockFaceBitmapRenderer.renderToolQuickToggleBitmap(
+                                    isRunning = true,
+                                    accentColorArgb = accent,
+                                    bgOpacityPercent = config.toolBadgeBgOpacity,
+                                    isLightBg = isLightBg,
+                                    density = density,
+                                    scalePercent = config.toolBadgeScalePercent,
+                                    textShadowEnabled = config.textShadowEnabled
+                                )
+                            } else {
+                                null
+                            }
+                        }
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy((4f * badgeScale).dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Image(
-                                bitmap = iconBmp.asImageBitmap(),
-                                contentDescription = "Tool Icon Preview",
+                                bitmap = pillBmp.asImageBitmap(),
+                                contentDescription = "Tool Pill Preview",
                                 contentScale = ContentScale.Fit,
-                                modifier = Modifier.size((24f * badgeScale).dp)
+                                modifier = Modifier.height((22f * badgeScale).dp)
                             )
+                            if (toggleBmp != null) {
+                                Image(
+                                    bitmap = toggleBmp.asImageBitmap(),
+                                    contentDescription = "Quick Toggle Preview",
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.size((22f * badgeScale).dp)
+                                )
+                            }
                         }
                     }
-                } else {
-                    val sampleKind = if (toolStatusSelected) ActiveToolKind.ALARM else ActiveToolKind.STOPWATCH
-                    val sampleLabel = when (sampleKind) {
-                        ActiveToolKind.ALARM -> if (config.alarmBadgeDisplayMode == AlarmBadgeDisplayMode.RING_TIME) "07:00" else "-1:30"
-                        else -> "00:30"
-                    }
-                    val pillBmp = remember(
-                        sampleKind,
-                        sampleLabel,
-                        config.toolBadgeColorMode,
-                        config.toolBadgeCustomColorArgb,
-                        config.toolBadgeBgOpacity,
-                        config.toolBadgeScalePercent,
-                        config.textShadowEnabled,
-                        dateTextColorArgb,
-                        isLightBg,
-                        density
-                    ) {
-                        val accent = ClockFaceBitmapRenderer.resolveToolAccentColorArgb(sampleKind, config, dateTextColorArgb)
-                        ClockFaceBitmapRenderer.renderToolStatusPillBitmap(
-                            context = context,
-                            kind = sampleKind,
-                            labelText = sampleLabel,
-                            accentColorArgb = accent,
-                            bgOpacityPercent = config.toolBadgeBgOpacity,
-                            isLightBg = isLightBg,
-                            density = density,
-                            scalePercent = config.toolBadgeScalePercent,
-                            textShadowEnabled = config.textShadowEnabled
-                        )
-                    }
-                    Image(
-                        bitmap = pillBmp.asImageBitmap(),
-                        contentDescription = "Tool Pill Preview",
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.height((22f * badgeScale).dp)
-                    )
                 }
             }
         }
@@ -682,8 +772,8 @@ fun WidgetAppearanceInspectorPanel(
     config: WidgetInstanceConfig,
     selectedTarget: WidgetEditTarget,
     onConfigChange: (WidgetInstanceConfig) -> Unit,
-    previewMultiToolBadge: Boolean = false,
-    onPreviewMultiToolBadgeChange: (Boolean) -> Unit = {},
+    toolBadgePreviewMode: ToolBadgePreviewMode = ToolBadgePreviewMode.LIVE_PILL,
+    onToolBadgePreviewModeChange: (ToolBadgePreviewMode) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Surface(
@@ -705,8 +795,8 @@ fun WidgetAppearanceInspectorPanel(
                 WidgetEditTarget.TOOL_STATUS -> ToolStatusAppearanceSection(
                     config = config,
                     onConfigChange = onConfigChange,
-                    previewMultiToolBadge = previewMultiToolBadge,
-                    onPreviewMultiToolBadgeChange = onPreviewMultiToolBadgeChange
+                    toolBadgePreviewMode = toolBadgePreviewMode,
+                    onToolBadgePreviewModeChange = onToolBadgePreviewModeChange
                 )
                 WidgetEditTarget.SIDE_WIDGET -> SideWidgetAppearanceSection(config, onConfigChange)
             }
@@ -1040,8 +1130,8 @@ private fun SideWidgetAppearanceSection(
 private fun ToolStatusAppearanceSection(
     config: WidgetInstanceConfig,
     onConfigChange: (WidgetInstanceConfig) -> Unit,
-    previewMultiToolBadge: Boolean,
-    onPreviewMultiToolBadgeChange: (Boolean) -> Unit
+    toolBadgePreviewMode: ToolBadgePreviewMode,
+    onToolBadgePreviewModeChange: (ToolBadgePreviewMode) -> Unit
 ) {
     InspectorHeaderRow(
         title = "工具狀態（鬧／計／碼）",
@@ -1053,7 +1143,9 @@ private fun ToolStatusAppearanceSection(
                     toolBadgeCustomColorArgb = WIDGET_COLOR_DEFAULT,
                     toolBadgeBgOpacity = 35,
                     toolBadgeScalePercent = 100,
-                    alarmBadgeDisplayMode = AlarmBadgeDisplayMode.RING_TIME
+                    alarmBadgeDisplayMode = AlarmBadgeDisplayMode.RING_TIME,
+                    alwaysShowToolLauncher = false,
+                    enableWidgetQuickToggle = true
                 )
             )
         }
@@ -1067,12 +1159,37 @@ private fun ToolStatusAppearanceSection(
     )
 
     if (config.showToolStatusBadge) {
-        // 預覽模式切換（方便在編輯器中直接檢視單項膠囊 vs 多項收合）
+        // 預覽模式切換（方便在編輯器中直接檢視鬧鐘／計時快捷／多項收合／空閒入口）
         InspectorSegmentedRow(
             label = "預覽形態",
-            options = listOf(false to "單項膠囊", true to "多項收合"),
-            selected = previewMultiToolBadge,
-            onSelect = onPreviewMultiToolBadgeChange
+            options = listOf(
+                ToolBadgePreviewMode.ALARM_PILL to "鬧鐘",
+                ToolBadgePreviewMode.LIVE_PILL to "計時",
+                ToolBadgePreviewMode.MULTI_ICONS to "多項",
+                ToolBadgePreviewMode.IDLE_LAUNCHER to "空閒"
+            ),
+            selected = toolBadgePreviewMode,
+            onSelect = onToolBadgePreviewModeChange
+        )
+
+        InspectorSwitchRow(
+            title = "無運作時常駐微縮入口 (☰)",
+            subtitle = "0 項運作時右下角保留低調快捷鈕直達工具中心（2×1 自動隱藏）",
+            checked = config.alwaysShowToolLauncher,
+            onCheckedChange = { enabled ->
+                onConfigChange(config.copy(alwaysShowToolLauncher = enabled))
+                if (enabled) onToolBadgePreviewModeChange(ToolBadgePreviewMode.IDLE_LAUNCHER)
+            }
+        )
+
+        InspectorSwitchRow(
+            title = "桌面直接暫停／繼續",
+            subtitle = "單一計時器或碼錶運作時，膠囊旁顯示快捷鈕免開 APP 操作",
+            checked = config.enableWidgetQuickToggle,
+            onCheckedChange = { enabled ->
+                onConfigChange(config.copy(enableWidgetQuickToggle = enabled))
+                onToolBadgePreviewModeChange(ToolBadgePreviewMode.LIVE_PILL)
+            }
         )
 
         InspectorSegmentedRow(
@@ -1118,7 +1235,10 @@ private fun ToolStatusAppearanceSection(
                 AlarmBadgeDisplayMode.REMAINING to "剩餘時間 (-1:30)"
             ),
             selected = config.alarmBadgeDisplayMode,
-            onSelect = { onConfigChange(config.copy(alarmBadgeDisplayMode = it)) }
+            onSelect = { mode ->
+                onConfigChange(config.copy(alarmBadgeDisplayMode = mode))
+                onToolBadgePreviewModeChange(ToolBadgePreviewMode.ALARM_PILL)
+            }
         )
     }
 }

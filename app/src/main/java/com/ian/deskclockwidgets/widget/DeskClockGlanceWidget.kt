@@ -21,11 +21,13 @@ import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
 import androidx.glance.LocalSize
+import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.AndroidRemoteViews
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.SizeMode
+import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
@@ -48,6 +50,7 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.ian.deskclockwidgets.ClockLayoutMode
+import com.ian.deskclockwidgets.MainActivity
 import com.ian.deskclockwidgets.R
 import com.ian.deskclockwidgets.clock.ClockCategory
 import com.ian.deskclockwidgets.clock.ClockFaceRegistry
@@ -56,9 +59,13 @@ import com.ian.deskclockwidgets.data.ActiveToolKind
 import com.ian.deskclockwidgets.data.ActiveToolsSummary
 import com.ian.deskclockwidgets.data.AlarmBadgeDisplayMode
 import com.ian.deskclockwidgets.data.CalendarRepository
+import com.ian.deskclockwidgets.data.ClockToolTab
 import com.ian.deskclockwidgets.data.ClockToolsRepository
+import com.ian.deskclockwidgets.data.LockedWidgetTapAction
 import com.ian.deskclockwidgets.data.SmallWidgetContent
+import com.ian.deskclockwidgets.data.ToolBadgeColorMode
 import com.ian.deskclockwidgets.data.UpcomingCalendarEvent
+import com.ian.deskclockwidgets.data.WIDGET_COLOR_DEFAULT
 import com.ian.deskclockwidgets.data.WeatherInfo
 import com.ian.deskclockwidgets.data.WeatherRepository
 import com.ian.deskclockwidgets.data.WidgetInstanceConfig
@@ -107,6 +114,13 @@ class DeskClockGlanceWidget : GlanceAppWidget() {
                 putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
             }
+            val lockedOpenToolsIntent = ToolNotificationManager.buildOpenToolIntent(
+                ctx,
+                toolsSummary.entries.firstOrNull()?.targetTab ?: ClockToolTab.ALARM
+            )
+            val lockedOpenClockAppIntent = Intent(ctx, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
 
             val rootModifier = GlanceModifier
                 .fillMaxSize()
@@ -117,7 +131,11 @@ class DeskClockGlanceWidget : GlanceAppWidget() {
                     if (!config.isLocked) {
                         mod.clickable(actionStartActivity(editIntent))
                     } else {
-                        mod
+                        when (config.lockedTapAction) {
+                            LockedWidgetTapAction.OPEN_TOOLS -> mod.clickable(actionStartActivity(lockedOpenToolsIntent))
+                            LockedWidgetTapAction.OPEN_CLOCK_APP -> mod.clickable(actionStartActivity(lockedOpenClockAppIntent))
+                            LockedWidgetTapAction.DISABLED -> mod
+                        }
                     }
                 }
 
@@ -187,6 +205,7 @@ class DeskClockGlanceWidget : GlanceAppWidget() {
                 batteryInfo = if (!isCompactBar) batteryInfo else null,
                 showDate = config.showCornerDate && !isCompactBar,
                 toolsSummary = if (!isCompactBar) toolsSummary else ActiveToolsSummary(),
+                allowToolStatus = !isCompactBar,
                 modifier = GlanceModifier.fillMaxSize()
             )
         } else {
@@ -376,6 +395,7 @@ class DeskClockGlanceWidget : GlanceAppWidget() {
         batteryInfo: Pair<Int, Boolean>?,
         showDate: Boolean,
         toolsSummary: ActiveToolsSummary = ActiveToolsSummary(),
+        allowToolStatus: Boolean = true,
         modifier: ModifierAlias = GlanceModifier
     ) {
         val density = ctx.resources.displayMetrics.density.coerceAtLeast(2f)
@@ -473,8 +493,8 @@ class DeskClockGlanceWidget : GlanceAppWidget() {
                 }
             }
 
-            // 右下角自適應工具狀態區（單項展開膠囊含原生 Chronometer / 多項收合並排獨立點擊 Icon）
-            if (config.showToolStatusBadge && !toolsSummary.isEmpty) {
+            // 右下角自適應工具狀態區（單項展開膠囊含原生 Chronometer ＋可選暫停/繼續鈕 / 多項收合獨立點擊 Icon / 0項可選微縮入口）
+            if (allowToolStatus && config.showToolStatusBadge && (!toolsSummary.isEmpty || config.alwaysShowToolLauncher)) {
                 ToolStatusCornerOverlay(
                     ctx = ctx,
                     config = config,
@@ -505,16 +525,85 @@ class DeskClockGlanceWidget : GlanceAppWidget() {
                 .padding(end = 8.dp, bottom = 5.dp),
             contentAlignment = Alignment.BottomEnd
         ) {
-            if (singleEntry != null) {
-                SingleToolPill(
-                    ctx = ctx,
-                    config = config,
-                    entry = singleEntry,
-                    dateTextColorArgb = dateTextColorArgb,
+            if (toolsSummary.isEmpty) {
+                val launcherAccent = if (
+                    config.toolBadgeColorMode == ToolBadgeColorMode.CUSTOM &&
+                    config.toolBadgeCustomColorArgb != WIDGET_COLOR_DEFAULT
+                ) {
+                    config.toolBadgeCustomColorArgb
+                } else {
+                    dateTextColorArgb
+                }
+                val launcherBmp = ClockFaceBitmapRenderer.renderToolLauncherMiniButtonBitmap(
+                    accentColorArgb = launcherAccent,
+                    bgOpacityPercent = config.toolBadgeBgOpacity,
                     isLightBg = isLightBg,
                     density = density,
-                    scale = scale
+                    scalePercent = config.toolBadgeScalePercent,
+                    textShadowEnabled = config.textShadowEnabled
                 )
+                val openToolsIntent = ToolNotificationManager.buildOpenToolIntent(ctx, ClockToolTab.ALARM)
+                Box(
+                    modifier = GlanceModifier
+                        .size((22f * scale).dp)
+                        .clickable(actionStartActivity(openToolsIntent)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Image(
+                        provider = ImageProvider(launcherBmp),
+                        contentDescription = "Clock Tools",
+                        contentScale = ContentScale.Fit,
+                        modifier = GlanceModifier.fillMaxSize()
+                    )
+                }
+            } else if (singleEntry != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SingleToolPill(
+                        ctx = ctx,
+                        config = config,
+                        entry = singleEntry,
+                        dateTextColorArgb = dateTextColorArgb,
+                        isLightBg = isLightBg,
+                        density = density,
+                        scale = scale
+                    )
+                    if (config.enableWidgetQuickToggle &&
+                        (singleEntry.kind == ActiveToolKind.TIMER || singleEntry.kind == ActiveToolKind.STOPWATCH)
+                    ) {
+                        Spacer(modifier = GlanceModifier.width((4f * scale).dp))
+                        val accentArgb = ClockFaceBitmapRenderer.resolveToolAccentColorArgb(
+                            kind = singleEntry.kind,
+                            config = config,
+                            dateTextColorArgb = dateTextColorArgb
+                        )
+                        val toggleBmp = ClockFaceBitmapRenderer.renderToolQuickToggleBitmap(
+                            isRunning = singleEntry.isRunning,
+                            accentColorArgb = accentArgb,
+                            bgOpacityPercent = config.toolBadgeBgOpacity,
+                            isLightBg = isLightBg,
+                            density = density,
+                            scalePercent = config.toolBadgeScalePercent,
+                            textShadowEnabled = config.textShadowEnabled
+                        )
+                        val toggleParams = actionParametersOf(
+                            ToggleWidgetToolAction.PARAM_TOOL_KIND to singleEntry.kind.name,
+                            ToggleWidgetToolAction.PARAM_ENTITY_ID to singleEntry.entityId
+                        )
+                        Box(
+                            modifier = GlanceModifier
+                                .size((22f * scale).dp)
+                                .clickable(actionRunCallback<ToggleWidgetToolAction>(toggleParams)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Image(
+                                provider = ImageProvider(toggleBmp),
+                                contentDescription = if (singleEntry.isRunning) "Pause" else "Resume",
+                                contentScale = ContentScale.Fit,
+                                modifier = GlanceModifier.fillMaxSize()
+                            )
+                        }
+                    }
+                }
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     toolsSummary.entries.forEachIndexed { idx, entry ->
