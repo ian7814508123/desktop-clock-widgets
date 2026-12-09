@@ -41,11 +41,19 @@ enum class ToolBadgeColorMode {
 }
 
 /**
- * 桌面 Widget 單項鬧鐘膠囊時間顯示模式（Phase 3 接通，Phase 1 先建置設定與預覽）
+ * 桌面 Widget 單項鬧鐘膠囊時間顯示模式
  */
 enum class AlarmBadgeDisplayMode {
     RING_TIME, // 顯示響鈴時間（例如 07:00）
     REMAINING  // 顯示距離響鈴剩餘時間（例如 -1:30）
+}
+
+/**
+ * 桌面 Widget 單項計時器膠囊時間顯示模式
+ */
+enum class TimerBadgeDisplayMode {
+    REMAINING, // 顯示剩餘倒數時間（例如 04:30，使用原生倒數 Chronometer）
+    END_TIME   // 顯示預計結束時刻（例如 14:35）
 }
 
 /**

@@ -63,9 +63,8 @@ import com.ian.deskclockwidgets.data.ClockToolTab
 import com.ian.deskclockwidgets.data.ClockToolsRepository
 import com.ian.deskclockwidgets.data.LockedWidgetTapAction
 import com.ian.deskclockwidgets.data.SmallWidgetContent
-import com.ian.deskclockwidgets.data.ToolBadgeColorMode
+import com.ian.deskclockwidgets.data.TimerBadgeDisplayMode
 import com.ian.deskclockwidgets.data.UpcomingCalendarEvent
-import com.ian.deskclockwidgets.data.WIDGET_COLOR_DEFAULT
 import com.ian.deskclockwidgets.data.WeatherInfo
 import com.ian.deskclockwidgets.data.WeatherRepository
 import com.ian.deskclockwidgets.data.WidgetInstanceConfig
@@ -526,14 +525,10 @@ class DeskClockGlanceWidget : GlanceAppWidget() {
             contentAlignment = Alignment.BottomEnd
         ) {
             if (toolsSummary.isEmpty) {
-                val launcherAccent = if (
-                    config.toolBadgeColorMode == ToolBadgeColorMode.CUSTOM &&
-                    config.toolBadgeCustomColorArgb != WIDGET_COLOR_DEFAULT
-                ) {
-                    config.toolBadgeCustomColorArgb
-                } else {
-                    dateTextColorArgb
-                }
+                val launcherAccent = ClockFaceBitmapRenderer.resolveLauncherAccentColorArgb(
+                    config = config,
+                    dateTextColorArgb = dateTextColorArgb
+                )
                 val launcherBmp = ClockFaceBitmapRenderer.renderToolLauncherMiniButtonBitmap(
                     accentColorArgb = launcherAccent,
                     bgOpacityPercent = config.toolBadgeBgOpacity,
@@ -662,7 +657,11 @@ class DeskClockGlanceWidget : GlanceAppWidget() {
         )
         val openIntent = ToolNotificationManager.buildOpenToolIntent(ctx, entry.targetTab)
         val chronoBase = entry.chronometerBaseElapsedRealtime
-        val canUseLiveChrono = entry.isRunning &&
+        val preferTimerEndTime = entry.kind == ActiveToolKind.TIMER &&
+                config.timerBadgeDisplayMode == TimerBadgeDisplayMode.END_TIME &&
+                entry.secondaryStaticLabel.isNotBlank()
+        val canUseLiveChrono = !preferTimerEndTime &&
+                entry.isRunning &&
                 chronoBase != null &&
                 (!entry.isCountDown || Build.VERSION.SDK_INT >= Build.VERSION_CODES.N)
 
@@ -719,13 +718,14 @@ class DeskClockGlanceWidget : GlanceAppWidget() {
                 }
             }
         } else {
-            val resolvedLabel = if (entry.kind == ActiveToolKind.ALARM &&
-                config.alarmBadgeDisplayMode == AlarmBadgeDisplayMode.REMAINING &&
-                entry.secondaryStaticLabel.isNotBlank()
-            ) {
-                entry.secondaryStaticLabel
-            } else {
-                entry.staticLabel
+            val resolvedLabel = when {
+                entry.kind == ActiveToolKind.ALARM &&
+                        config.alarmBadgeDisplayMode == AlarmBadgeDisplayMode.REMAINING &&
+                        entry.secondaryStaticLabel.isNotBlank() -> entry.secondaryStaticLabel
+                entry.kind == ActiveToolKind.TIMER &&
+                        config.timerBadgeDisplayMode == TimerBadgeDisplayMode.END_TIME &&
+                        entry.secondaryStaticLabel.isNotBlank() -> entry.secondaryStaticLabel
+                else -> entry.staticLabel
             }
             val pillBmp = ClockFaceBitmapRenderer.renderToolStatusPillBitmap(
                 context = ctx,

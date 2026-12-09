@@ -181,7 +181,7 @@ private fun WidgetGestureEditorScreen(
     var isSettingsOpen by remember { mutableStateOf(false) }
     var editorMode by remember { mutableStateOf(WidgetEditorMode.STYLE_SWITCH) }
     var selectedTarget by remember { mutableStateOf(WidgetEditTarget.GLOBAL) }
-    var toolBadgePreviewMode by remember { mutableStateOf(ToolBadgePreviewMode.LIVE_PILL) }
+    var toolBadgePreviewMode by remember { mutableStateOf(ToolBadgePreviewMode.COMMON) }
 
     // 依據桌面實際尺寸（直向取 MIN_WIDTH × MAX_HEIGHT，橫向取 MAX_WIDTH × MIN_HEIGHT）精準偵測比例與尺寸層級
     val isDeviceLandscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==

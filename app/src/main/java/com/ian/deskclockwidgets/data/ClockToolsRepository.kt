@@ -782,6 +782,12 @@ class ClockToolsRepository(private val context: Context) {
         val primaryTimer = ringingTimer ?: soonestRunningTimer ?: pausedTimer
         if (primaryTimer != null) {
             val rem = primaryTimer.currentRemainingMillis(nowElapsed)
+            val endTimeLabel = if (primaryTimer.isRunning && rem > 0L) {
+                java.text.SimpleDateFormat("HH:mm", java.util.Locale.US)
+                    .format(java.util.Date(nowWall + rem))
+            } else {
+                ""
+            }
             entries.add(
                 ActiveToolEntry(
                     kind = ActiveToolKind.TIMER,
@@ -793,6 +799,7 @@ class ClockToolsRepository(private val context: Context) {
                     },
                     isCountDown = true,
                     staticLabel = if (primaryTimer.isRinging) "00:00" else formatTimerMillis(rem),
+                    secondaryStaticLabel = endTimeLabel,
                     targetTab = ClockToolTab.TIMER,
                     entityId = primaryTimer.id
                 )
