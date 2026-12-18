@@ -694,7 +694,7 @@ object ClockFaceBitmapRenderer {
         density: Float
     ): Bitmap {
         val d = density.coerceIn(1.5f, 4f)
-        val scale = scalePercent.coerceIn(80, 320) / 100f
+        val scale = scalePercent.coerceIn(60, 320) / 100f
         val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = textColorArgb
             textSize = 11.5f * d * scale
@@ -728,7 +728,7 @@ object ClockFaceBitmapRenderer {
         textShadowEnabled: Boolean = false
     ): Bitmap {
         val safeLevel = level.coerceIn(0, 100)
-        val scale = scalePercent.coerceIn(80, 320) / 100f
+        val scale = scalePercent.coerceIn(60, 320) / 100f
         val d = density.coerceIn(1.5f, 4f) * scale
         val heightPx = (20f * d).roundToInt().coerceAtLeast(24)
 
@@ -912,6 +912,7 @@ object ClockFaceBitmapRenderer {
      * 繪製即時 Chronometer 膠囊專用「純外框＋獨立底板填色」底圖，避免外層主色滲透導致文字難辨。
      */
     fun renderToolLivePillBackdropBitmap(
+        context: Context,
         accentColorArgb: Int,
         bgOpacityPercent: Int,
         isLightBg: Boolean,
@@ -920,14 +921,16 @@ object ClockFaceBitmapRenderer {
         autoSuggestBg: Boolean = false,
         customBgColorArgb: Int = WIDGET_COLOR_DEFAULT
     ): Bitmap {
-        val scale = scalePercent.coerceIn(80, 320) / 100f
+        val scale = scalePercent.coerceIn(60, 320) / 100f
         val d = density.coerceIn(1.5f, 4f)
-        val heightPx = (22f * d * scale).roundToInt().coerceIn(30, 240)
-        val widthPx = (78f * d * scale).roundToInt().coerceAtLeast(heightPx * 2)
+        val heightPx = (22f * d * scale).roundToInt().coerceIn(24, 260)
+        val widthPx = (68f * d * scale).roundToInt().coerceAtLeast(heightPx * 2)
         val strokeW = (1.3f * d * scale).coerceAtLeast(2f)
         val margin = strokeW / 2f + 0.5f * d
 
-        val bmp = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
+        val bmp = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888).apply {
+            this.density = context.resources.displayMetrics.densityDpi
+        }
         val canvas = Canvas(bmp)
         canvas.drawColor(Color.TRANSPARENT)
 
@@ -971,8 +974,10 @@ object ClockFaceBitmapRenderer {
     ): Bitmap {
         val scale = scalePercent.coerceIn(60, 320) / 100f
         val d = density.coerceIn(1.5f, 4f)
-        val sizePx = (13f * d * scale).roundToInt().coerceIn(16, 220)
-        val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        val sizePx = (13f * d * scale).roundToInt().coerceIn(14, 220)
+        val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888).apply {
+            this.density = context.resources.displayMetrics.densityDpi
+        }
         val canvas = Canvas(bmp)
         canvas.drawColor(Color.TRANSPARENT)
 
@@ -999,7 +1004,7 @@ object ClockFaceBitmapRenderer {
         autoSuggestBg: Boolean = false,
         customBgColorArgb: Int = WIDGET_COLOR_DEFAULT
     ): Bitmap {
-        val scale = scalePercent.coerceIn(80, 320) / 100f
+        val scale = scalePercent.coerceIn(60, 320) / 100f
         val d = density.coerceIn(1.5f, 4f)
         val sizePx = (24f * d * scale).roundToInt().coerceIn(32, 260)
         val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
@@ -1059,9 +1064,9 @@ object ClockFaceBitmapRenderer {
         autoSuggestBg: Boolean = false,
         customBgColorArgb: Int = WIDGET_COLOR_DEFAULT
     ): Bitmap {
-        val scale = scalePercent.coerceIn(80, 320) / 100f
+        val scale = scalePercent.coerceIn(60, 320) / 100f
         val d = density.coerceIn(1.5f, 4f)
-        val heightPx = (22f * d * scale).roundToInt().coerceIn(30, 240)
+        val heightPx = (22f * d * scale).roundToInt().coerceIn(24, 260)
         val strokeW = (1.3f * d * scale).coerceAtLeast(2f)
         val margin = strokeW / 2f + if (textShadowEnabled) 1.5f * d else 0.5f * d
 
@@ -1077,12 +1082,17 @@ object ClockFaceBitmapRenderer {
             }
         }
         val textW = textPaint.measureText(labelText)
-        val iconSize = (13f * d * scale).roundToInt().coerceAtLeast(16)
+        val iconSize = (13f * d * scale).roundToInt().coerceAtLeast(14)
         val padH = 6.5f * d * scale
         val gap = 4.5f * d * scale
-        val widthPx = (margin * 2f + padH * 2f + iconSize + gap + textW).roundToInt().coerceAtLeast(heightPx)
+        val contentW = iconSize + gap + textW
+        val measuredWidthPx = (margin * 2f + padH * 2f + contentW).roundToInt()
+        val targetWidthPx = (68f * d * scale).roundToInt()
+        val widthPx = maxOf(measuredWidthPx, targetWidthPx, heightPx * 2)
 
-        val bmp = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
+        val bmp = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888).apply {
+            this.density = context.resources.displayMetrics.densityDpi
+        }
         val canvas = Canvas(bmp)
         canvas.drawColor(Color.TRANSPARENT)
 
@@ -1108,7 +1118,7 @@ object ClockFaceBitmapRenderer {
         }
         canvas.drawRoundRect(pillRect, cornerRadius, cornerRadius, strokePaint)
 
-        val iconLeft = (margin + padH).roundToInt()
+        val iconLeft = ((widthPx - contentW) / 2f).roundToInt()
         val iconTop = ((heightPx - iconSize) / 2f).roundToInt()
         ContextCompat.getDrawable(context, toolDrawableRes(kind))?.mutate()?.apply {
             colorFilter = PorterDuffColorFilter(accentColorArgb, PorterDuff.Mode.SRC_IN)
@@ -1136,7 +1146,7 @@ object ClockFaceBitmapRenderer {
         autoSuggestBg: Boolean = false,
         customBgColorArgb: Int = WIDGET_COLOR_DEFAULT
     ): Bitmap {
-        val scale = scalePercent.coerceIn(80, 320) / 100f
+        val scale = scalePercent.coerceIn(60, 320) / 100f
         val d = density.coerceIn(1.5f, 4f)
         val sizePx = (22f * d * scale).roundToInt().coerceIn(30, 240)
         val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
@@ -1214,7 +1224,7 @@ object ClockFaceBitmapRenderer {
         autoSuggestBg: Boolean = false,
         customBgColorArgb: Int = WIDGET_COLOR_DEFAULT
     ): Bitmap {
-        val scale = scalePercent.coerceIn(80, 320) / 100f
+        val scale = scalePercent.coerceIn(60, 320) / 100f
         val d = density.coerceIn(1.5f, 4f)
         val sizePx = (22f * d * scale).roundToInt().coerceIn(30, 240)
         val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)

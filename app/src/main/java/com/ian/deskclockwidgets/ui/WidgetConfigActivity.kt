@@ -866,17 +866,17 @@ private fun WidgetGestureEditorScreen(
             }
         }
 
-        // 底部確認與取消按鈕
+        // 底部確認與取消按鈕（水平內距與上方卡片 14.dp 垂直對齊，左右平分）
         Surface(
             color = Color(0xDD0E0E12),
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(14.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 OutlinedButton(
                     onClick = onCancel,
@@ -890,7 +890,7 @@ private fun WidgetGestureEditorScreen(
                         containerColor = Color(0xFF81C7D4),
                         contentColor = Color(0xFF041E49)
                     ),
-                    modifier = Modifier.weight(1.6f)
+                    modifier = Modifier.weight(1f)
                 ) {
                     Text(
                         text = stringResource(R.string.widget_editor_save),

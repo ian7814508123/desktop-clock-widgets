@@ -56,6 +56,7 @@ import com.ian.deskclockwidgets.data.ActiveToolKind
 import com.ian.deskclockwidgets.data.AlarmBadgeDisplayMode
 import com.ian.deskclockwidgets.data.SmallWidgetContent
 import com.ian.deskclockwidgets.data.TimerBadgeDisplayMode
+import com.ian.deskclockwidgets.data.ToolBadgeAlign
 import com.ian.deskclockwidgets.data.ToolBadgeColorMode
 import com.ian.deskclockwidgets.data.UpcomingCalendarEvent
 import com.ian.deskclockwidgets.data.WIDGET_COLOR_DEFAULT
@@ -502,12 +503,28 @@ private fun ModularAppearancePreview(
             val toolW = (toolB.w * canvasW).coerceAtLeast(28f)
             val toolH = (toolB.h * canvasH).coerceAtLeast(20f)
             val requiredBaseW = when (toolBadgePreviewMode) {
-                ToolBadgePreviewMode.IDLE_LAUNCHER -> 24f
-                ToolBadgePreviewMode.ALARM -> 82f
-                ToolBadgePreviewMode.TIMER,
-                ToolBadgePreviewMode.STOPWATCH -> if (config.enableWidgetQuickToggle) 108f else 82f
+                ToolBadgePreviewMode.IDLE_LAUNCHER -> 22f
+                ToolBadgePreviewMode.ALARM -> 68f
+                ToolBadgePreviewMode.TIMER -> if (config.timerQuickToggleEnabled) 94f else 68f
+                ToolBadgePreviewMode.STOPWATCH -> if (config.stopwatchQuickToggleEnabled) 94f else 68f
             }
-            val fitScale = minOf(toolH / 24f, toolW / requiredBaseW).coerceIn(0.60f, 3.20f)
+            val previewAlign = when (toolBadgePreviewMode) {
+                ToolBadgePreviewMode.IDLE_LAUNCHER -> config.launcherBadgeAlign
+                ToolBadgePreviewMode.ALARM -> config.alarmBadgeAlign
+                ToolBadgePreviewMode.TIMER -> config.timerBadgeAlign
+                ToolBadgePreviewMode.STOPWATCH -> config.stopwatchBadgeAlign
+            }
+            val previewBoxAlign = when (previewAlign) {
+                ToolBadgeAlign.START -> Alignment.CenterStart
+                ToolBadgeAlign.CENTER -> Alignment.Center
+                ToolBadgeAlign.END -> Alignment.CenterEnd
+            }
+            val previewHorizAlign = when (previewAlign) {
+                ToolBadgeAlign.START -> Alignment.Start
+                ToolBadgeAlign.CENTER -> Alignment.CenterHorizontally
+                ToolBadgeAlign.END -> Alignment.End
+            }
+            val fitScale = minOf(toolH / 22f, toolW / requiredBaseW).coerceIn(0.60f, 3.20f)
             val effectiveScalePct = (fitScale * 100f).roundToInt().coerceIn(60, 320)
             Box(
                 modifier = Modifier
@@ -520,20 +537,21 @@ private fun ModularAppearancePreview(
                         shape = RoundedCornerShape(10.dp)
                     )
                     .clickable { onSelectTarget(WidgetEditTarget.TOOL_STATUS) },
-                contentAlignment = Alignment.CenterStart
+                contentAlignment = previewBoxAlign
             ) {
                 when (toolBadgePreviewMode) {
                     ToolBadgePreviewMode.IDLE_LAUNCHER -> {
                         val launcherAccent = ClockFaceBitmapRenderer.resolveLauncherAccentColorArgb(config, dateTextColorArgb)
                         val launcherAutoBg = config.resolvedLauncherAutoSuggestBg()
                         val launcherCustomBg = config.resolvedLauncherBgColor()
+                        val launcherBgOpacity = config.launcherBadgeBgOpacity
                         val launcherBmp = remember(
-                            launcherAccent, config.toolBadgeBgOpacity, effectiveScalePct,
+                            launcherAccent, launcherBgOpacity, effectiveScalePct,
                             config.textShadowEnabled, launcherAutoBg, launcherCustomBg, isLightBg, density
                         ) {
                             ClockFaceBitmapRenderer.renderToolLauncherMiniButtonBitmap(
                                 accentColorArgb = launcherAccent,
-                                bgOpacityPercent = config.toolBadgeBgOpacity,
+                                bgOpacityPercent = launcherBgOpacity,
                                 isLightBg = isLightBg,
                                 density = density,
                                 scalePercent = effectiveScalePct,
@@ -565,8 +583,9 @@ private fun ModularAppearancePreview(
                         val accent = ClockFaceBitmapRenderer.resolveToolAccentColorArgb(sampleKind, config, dateTextColorArgb)
                         val toolAutoBg = config.toolAutoSuggestBgFor(sampleKind)
                         val toolCustomBg = config.toolBgColorFor(sampleKind)
+                        val toolOpacity = config.toolBgOpacityFor(sampleKind)
                         val pillBmp = remember(
-                            sampleKind, sampleLabel, accent, config.toolBadgeBgOpacity,
+                            sampleKind, sampleLabel, accent, toolOpacity,
                             effectiveScalePct, config.textShadowEnabled, toolAutoBg, toolCustomBg, isLightBg, density
                         ) {
                             ClockFaceBitmapRenderer.renderToolStatusPillBitmap(
@@ -574,7 +593,7 @@ private fun ModularAppearancePreview(
                                 kind = sampleKind,
                                 labelText = sampleLabel,
                                 accentColorArgb = accent,
-                                bgOpacityPercent = config.toolBadgeBgOpacity,
+                                bgOpacityPercent = toolOpacity,
                                 isLightBg = isLightBg,
                                 density = density,
                                 scalePercent = effectiveScalePct,
@@ -583,16 +602,16 @@ private fun ModularAppearancePreview(
                                 customBgColorArgb = toolCustomBg
                             )
                         }
-                        val showQuick = sampleKind != ActiveToolKind.ALARM && config.enableWidgetQuickToggle
+                        val showQuick = config.toolQuickToggleFor(sampleKind)
                         val toggleBmp = remember(
-                            showQuick, accent, config.toolBadgeBgOpacity, effectiveScalePct,
+                            showQuick, accent, toolOpacity, effectiveScalePct,
                             config.textShadowEnabled, toolAutoBg, toolCustomBg, isLightBg, density
                         ) {
                             if (showQuick) {
                                 ClockFaceBitmapRenderer.renderToolQuickToggleBitmap(
                                     isRunning = true,
                                     accentColorArgb = accent,
-                                    bgOpacityPercent = config.toolBadgeBgOpacity,
+                                    bgOpacityPercent = toolOpacity,
                                     isLightBg = isLightBg,
                                     density = density,
                                     scalePercent = effectiveScalePct,
@@ -605,7 +624,10 @@ private fun ModularAppearancePreview(
                             }
                         }
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy((4f * fitScale).dp, Alignment.Start),
+                            horizontalArrangement = Arrangement.spacedBy(
+                                (4f * fitScale).dp,
+                                previewHorizAlign
+                            ),
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.fillMaxSize()
                         ) {
@@ -821,9 +843,10 @@ private fun AppearanceClockPanePreview(
                         )
                         val launcherAutoBg = config.resolvedLauncherAutoSuggestBg()
                         val launcherCustomBg = config.resolvedLauncherBgColor()
+                        val launcherOpacity = config.launcherBadgeBgOpacity
                         val launcherBmp = remember(
                             launcherAccent,
-                            config.toolBadgeBgOpacity,
+                            launcherOpacity,
                             config.toolBadgeScalePercent,
                             config.textShadowEnabled,
                             launcherAutoBg,
@@ -833,7 +856,7 @@ private fun AppearanceClockPanePreview(
                         ) {
                             ClockFaceBitmapRenderer.renderToolLauncherMiniButtonBitmap(
                                 accentColorArgb = launcherAccent,
-                                bgOpacityPercent = config.toolBadgeBgOpacity,
+                                bgOpacityPercent = launcherOpacity,
                                 isLightBg = isLightBg,
                                 density = density,
                                 scalePercent = config.toolBadgeScalePercent,
@@ -875,11 +898,12 @@ private fun AppearanceClockPanePreview(
                         }
                         val toolAutoBg = config.toolAutoSuggestBgFor(sampleKind)
                         val toolCustomBg = config.toolBgColorFor(sampleKind)
+                        val toolOpacity = config.toolBgOpacityFor(sampleKind)
                         val pillBmp = remember(
                             sampleKind,
                             sampleLabel,
                             accent,
-                            config.toolBadgeBgOpacity,
+                            toolOpacity,
                             config.toolBadgeScalePercent,
                             config.textShadowEnabled,
                             toolAutoBg,
@@ -892,7 +916,7 @@ private fun AppearanceClockPanePreview(
                                 kind = sampleKind,
                                 labelText = sampleLabel,
                                 accentColorArgb = accent,
-                                bgOpacityPercent = config.toolBadgeBgOpacity,
+                                bgOpacityPercent = toolOpacity,
                                 isLightBg = isLightBg,
                                 density = density,
                                 scalePercent = config.toolBadgeScalePercent,
@@ -901,11 +925,11 @@ private fun AppearanceClockPanePreview(
                                 customBgColorArgb = toolCustomBg
                             )
                         }
-                        val showQuickTogglePreview = sampleKind != ActiveToolKind.ALARM && config.enableWidgetQuickToggle
+                        val showQuickTogglePreview = config.toolQuickToggleFor(sampleKind)
                         val toggleBmp = remember(
                             showQuickTogglePreview,
                             accent,
-                            config.toolBadgeBgOpacity,
+                            toolOpacity,
                             config.toolBadgeScalePercent,
                             config.textShadowEnabled,
                             toolAutoBg,
@@ -917,7 +941,7 @@ private fun AppearanceClockPanePreview(
                                 ClockFaceBitmapRenderer.renderToolQuickToggleBitmap(
                                     isRunning = true,
                                     accentColorArgb = accent,
-                                    bgOpacityPercent = config.toolBadgeBgOpacity,
+                                    bgOpacityPercent = toolOpacity,
                                     isLightBg = isLightBg,
                                     density = density,
                                     scalePercent = config.toolBadgeScalePercent,
@@ -1093,29 +1117,33 @@ fun WidgetTargetSelectorRow(
     modifier: Modifier = Modifier
 ) {
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         availableTargets.forEach { target ->
             val selected = target == selectedTarget
             Surface(
                 onClick = { onSelectTarget(target) },
                 shape = RoundedCornerShape(10.dp),
-                color = if (selected) Color(0xFF273A42) else Color(0xFF1A1A22),
+                color = if (selected) Color(0xFF273A42) else Color(0xEE1A1A22),
                 border = BorderStroke(
                     width = 1.dp,
                     color = if (selected) Color(0xFF81C7D4) else Color(0xFF2E2E38)
-                )
+                ),
+                modifier = Modifier.weight(1f)
             ) {
-                Text(
-                    text = target.label,
-                    color = if (selected) Color(0xFF81C7D4) else Color(0xFFB0B0BE),
-                    fontSize = 12.sp,
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                )
+                Box(
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 7.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = target.label,
+                        color = if (selected) Color(0xFF81C7D4) else Color(0xFFB0B0BE),
+                        fontSize = 11.5.sp,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 1
+                    )
+                }
             }
         }
     }
@@ -1536,9 +1564,20 @@ private fun ToolStatusAppearanceSection(
                     timerBadgeAutoSuggestBg = false,
                     stopwatchBadgeAutoSuggestBg = false,
                     launcherBadgeAutoSuggestBg = false,
+                    alarmBadgeBgOpacity = 35,
+                    timerBadgeBgOpacity = 35,
+                    stopwatchBadgeBgOpacity = 35,
+                    launcherBadgeBgOpacity = 35,
+                    alarmBadgeAlign = ToolBadgeAlign.END,
+                    timerBadgeAlign = ToolBadgeAlign.END,
+                    stopwatchBadgeAlign = ToolBadgeAlign.END,
+                    launcherBadgeAlign = ToolBadgeAlign.END,
+                    timerQuickToggleEnabled = true,
+                    stopwatchQuickToggleEnabled = true,
                     toolBadgeAutoSuggestBg = false,
                     toolBadgeBgColorArgb = WIDGET_COLOR_DEFAULT,
                     toolBadgeBgOpacity = 35,
+                    toolBadgeAlignEnd = true,
                     toolBadgeScalePercent = 100,
                     alarmBadgeDisplayMode = AlarmBadgeDisplayMode.RING_TIME,
                     timerBadgeDisplayMode = TimerBadgeDisplayMode.REMAINING,
@@ -1557,7 +1596,7 @@ private fun ToolStatusAppearanceSection(
     )
 
     if (config.showToolStatusBadge) {
-        // 4 分頁個別自訂（鬧鐘／計時／碼錶／空閒）：按鈕色、底板色、智慧底色配色皆獨立控制
+        // 4 分頁完全獨立自訂（按鈕色、底板色、智慧底色配色、底板不透明度、區域內對齊、快捷鈕皆不連動）
         InspectorSegmentedRow(
             label = "選擇工具項目",
             options = ToolBadgePreviewMode.entries.map { it to it.label },
@@ -1609,6 +1648,25 @@ private fun ToolStatusAppearanceSection(
                         onConfigChange(config.copy(alarmBadgeAutoSuggestBg = it, toolBadgeAutoSuggestBg = false))
                     }
                 )
+
+                InspectorSliderRow(
+                    label = "鬧鐘底板不透明度",
+                    valueText = "${config.alarmBadgeBgOpacity}%",
+                    value = config.alarmBadgeBgOpacity.toFloat(),
+                    valueRange = 0f..100f,
+                    onValueChange = { onConfigChange(config.copy(alarmBadgeBgOpacity = it.roundToInt().coerceIn(0, 100))) }
+                )
+
+                InspectorSegmentedRow(
+                    label = "鬧鐘區域內對齊",
+                    options = listOf(
+                        ToolBadgeAlign.START to "置左",
+                        ToolBadgeAlign.CENTER to "置中",
+                        ToolBadgeAlign.END to "置右"
+                    ),
+                    selected = config.alarmBadgeAlign,
+                    onSelect = { onConfigChange(config.copy(alarmBadgeAlign = it)) }
+                )
             }
 
             ToolBadgePreviewMode.TIMER -> {
@@ -1623,10 +1681,10 @@ private fun ToolStatusAppearanceSection(
                 )
 
                 InspectorSwitchRow(
-                    title = "桌面直接暫停／繼續",
-                    subtitle = "單一計時器或碼錶運作時，膠囊旁顯示快捷鈕免開 APP 操作",
-                    checked = config.enableWidgetQuickToggle,
-                    onCheckedChange = { onConfigChange(config.copy(enableWidgetQuickToggle = it)) }
+                    title = "計時器直接暫停／繼續",
+                    subtitle = "於計時器膠囊旁顯示快捷鈕，免開 APP 操作",
+                    checked = config.timerQuickToggleEnabled,
+                    onCheckedChange = { onConfigChange(config.copy(timerQuickToggleEnabled = it)) }
                 )
 
                 ColorSwatchRow(
@@ -1661,14 +1719,33 @@ private fun ToolStatusAppearanceSection(
                         onConfigChange(config.copy(timerBadgeAutoSuggestBg = it, toolBadgeAutoSuggestBg = false))
                     }
                 )
+
+                InspectorSliderRow(
+                    label = "計時底板不透明度",
+                    valueText = "${config.timerBadgeBgOpacity}%",
+                    value = config.timerBadgeBgOpacity.toFloat(),
+                    valueRange = 0f..100f,
+                    onValueChange = { onConfigChange(config.copy(timerBadgeBgOpacity = it.roundToInt().coerceIn(0, 100))) }
+                )
+
+                InspectorSegmentedRow(
+                    label = "計時區域內對齊",
+                    options = listOf(
+                        ToolBadgeAlign.START to "置左",
+                        ToolBadgeAlign.CENTER to "置中",
+                        ToolBadgeAlign.END to "置右"
+                    ),
+                    selected = config.timerBadgeAlign,
+                    onSelect = { onConfigChange(config.copy(timerBadgeAlign = it)) }
+                )
             }
 
             ToolBadgePreviewMode.STOPWATCH -> {
                 InspectorSwitchRow(
-                    title = "桌面直接暫停／繼續",
-                    subtitle = "單一計時器或碼錶運作時，膠囊旁顯示快捷鈕免開 APP 操作",
-                    checked = config.enableWidgetQuickToggle,
-                    onCheckedChange = { onConfigChange(config.copy(enableWidgetQuickToggle = it)) }
+                    title = "碼錶直接暫停／繼續",
+                    subtitle = "於碼錶膠囊旁顯示快捷鈕，免開 APP 操作",
+                    checked = config.stopwatchQuickToggleEnabled,
+                    onCheckedChange = { onConfigChange(config.copy(stopwatchQuickToggleEnabled = it)) }
                 )
 
                 ColorSwatchRow(
@@ -1702,6 +1779,25 @@ private fun ToolStatusAppearanceSection(
                     onCheckedChange = {
                         onConfigChange(config.copy(stopwatchBadgeAutoSuggestBg = it, toolBadgeAutoSuggestBg = false))
                     }
+                )
+
+                InspectorSliderRow(
+                    label = "碼錶底板不透明度",
+                    valueText = "${config.stopwatchBadgeBgOpacity}%",
+                    value = config.stopwatchBadgeBgOpacity.toFloat(),
+                    valueRange = 0f..100f,
+                    onValueChange = { onConfigChange(config.copy(stopwatchBadgeBgOpacity = it.roundToInt().coerceIn(0, 100))) }
+                )
+
+                InspectorSegmentedRow(
+                    label = "碼錶區域內對齊",
+                    options = listOf(
+                        ToolBadgeAlign.START to "置左",
+                        ToolBadgeAlign.CENTER to "置中",
+                        ToolBadgeAlign.END to "置右"
+                    ),
+                    selected = config.stopwatchBadgeAlign,
+                    onSelect = { onConfigChange(config.copy(stopwatchBadgeAlign = it)) }
                 )
             }
 
@@ -1745,16 +1841,27 @@ private fun ToolStatusAppearanceSection(
                         onConfigChange(config.copy(launcherBadgeAutoSuggestBg = it, toolBadgeAutoSuggestBg = false))
                     }
                 )
+
+                InspectorSliderRow(
+                    label = "空閒底板不透明度",
+                    valueText = "${config.launcherBadgeBgOpacity}%",
+                    value = config.launcherBadgeBgOpacity.toFloat(),
+                    valueRange = 0f..100f,
+                    onValueChange = { onConfigChange(config.copy(launcherBadgeBgOpacity = it.roundToInt().coerceIn(0, 100))) }
+                )
+
+                InspectorSegmentedRow(
+                    label = "空閒區域內對齊",
+                    options = listOf(
+                        ToolBadgeAlign.START to "置左",
+                        ToolBadgeAlign.CENTER to "置中",
+                        ToolBadgeAlign.END to "置右"
+                    ),
+                    selected = config.launcherBadgeAlign,
+                    onSelect = { onConfigChange(config.copy(launcherBadgeAlign = it)) }
+                )
             }
         }
-
-        InspectorSliderRow(
-            label = "底板不透明度",
-            valueText = "${config.toolBadgeBgOpacity}%",
-            value = config.toolBadgeBgOpacity.toFloat(),
-            valueRange = 0f..100f,
-            onValueChange = { onConfigChange(config.copy(toolBadgeBgOpacity = it.roundToInt().coerceIn(0, 100))) }
-        )
     }
 }
 
