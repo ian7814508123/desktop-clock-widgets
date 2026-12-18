@@ -969,9 +969,9 @@ object ClockFaceBitmapRenderer {
         density: Float,
         scalePercent: Int = 100
     ): Bitmap {
-        val scale = scalePercent.coerceIn(80, 320) / 100f
+        val scale = scalePercent.coerceIn(60, 320) / 100f
         val d = density.coerceIn(1.5f, 4f)
-        val sizePx = (16f * d * scale).roundToInt().coerceIn(20, 96)
+        val sizePx = (13f * d * scale).roundToInt().coerceIn(16, 220)
         val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
         canvas.drawColor(Color.TRANSPARENT)

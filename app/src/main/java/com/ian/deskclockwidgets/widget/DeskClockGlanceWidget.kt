@@ -347,19 +347,22 @@ class DeskClockGlanceWidget : GlanceAppWidget() {
                 }
             }
 
-            // 5. 工具狀態群組（鬧鐘／計時／碼錶／空閒共用同一槽位，依框高與框寬等比自適應）
+            // 5. 工具狀態群組（鬧鐘／計時／碼錶／空閒共用同一槽位，依實際內容寬高雙向等比約束，確保絕不截斷）
             if (config.showToolStatusBadge && (!toolsSummary.isEmpty || config.alwaysShowToolLauncher)) {
                 val toolB = layout.toolGroup
                 val toolW = (toolB.w * availW).coerceAtLeast(36f)
                 val toolH = (toolB.h * availH).coerceAtLeast(20f)
-                // 依高度與寬度共同約束縮放，避免單項膠囊或 3 顆圓形圖示超出模組框
-                val maxByHeight = (toolH / 24f) * 100f
-                val maxByWidth = if (toolsSummary.entries.size >= 2) {
-                    (toolW / (toolsSummary.entries.size * 26f)) * 100f
-                } else {
-                    (toolW / 86f) * 100f
+                val single = toolsSummary.singleEntry
+                val requiredBaseWidthDp = when {
+                    toolsSummary.isEmpty -> 24f
+                    toolsSummary.entries.size >= 2 -> toolsSummary.entries.size * 24f + (toolsSummary.entries.size - 1) * 4f + 2f
+                    single != null && config.enableWidgetQuickToggle &&
+                            (single.kind == ActiveToolKind.TIMER || single.kind == ActiveToolKind.STOPWATCH) -> 108f
+                    else -> 82f
                 }
-                val effectiveToolScale = minOf(maxByHeight, maxByWidth).roundToInt().coerceIn(80, 320)
+                val maxByHeight = (toolH / 24f) * 100f
+                val maxByWidth = (toolW / requiredBaseWidthDp) * 100f
+                val effectiveToolScale = minOf(maxByHeight, maxByWidth).roundToInt().coerceIn(60, 320)
                 Box(
                     modifier = GlanceModifier.padding(
                         start = (toolB.x * availW).dp,
@@ -368,7 +371,7 @@ class DeskClockGlanceWidget : GlanceAppWidget() {
                 ) {
                     Box(
                         modifier = GlanceModifier.size(toolW.dp, toolH.dp),
-                        contentAlignment = Alignment.CenterEnd
+                        contentAlignment = Alignment.CenterStart
                     ) {
                         ToolStatusCornerContent(
                             ctx = ctx,
@@ -741,7 +744,7 @@ class DeskClockGlanceWidget : GlanceAppWidget() {
         isLightBg: Boolean,
         density: Float
     ) {
-        val scale = config.toolBadgeScalePercent.coerceIn(80, 320) / 100f
+        val scale = config.toolBadgeScalePercent.coerceIn(60, 320) / 100f
         val singleEntry = toolsSummary.singleEntry
 
         run {
@@ -757,8 +760,8 @@ class DeskClockGlanceWidget : GlanceAppWidget() {
                     density = density,
                     scalePercent = config.toolBadgeScalePercent,
                     textShadowEnabled = config.textShadowEnabled,
-                    autoSuggestBg = config.toolBadgeAutoSuggestBg,
-                    customBgColorArgb = config.toolBadgeBgColorArgb
+                    autoSuggestBg = config.resolvedLauncherAutoSuggestBg(),
+                    customBgColorArgb = config.resolvedLauncherBgColor()
                 )
                 val openToolsIntent = ToolNotificationManager.buildOpenToolIntent(ctx, ClockToolTab.ALARM)
                 Box(
@@ -802,8 +805,8 @@ class DeskClockGlanceWidget : GlanceAppWidget() {
                             density = density,
                             scalePercent = config.toolBadgeScalePercent,
                             textShadowEnabled = config.textShadowEnabled,
-                            autoSuggestBg = config.toolBadgeAutoSuggestBg,
-                            customBgColorArgb = config.toolBadgeBgColorArgb
+                            autoSuggestBg = config.toolAutoSuggestBgFor(singleEntry.kind),
+                            customBgColorArgb = config.toolBgColorFor(singleEntry.kind)
                         )
                         val toggleParams = actionParametersOf(
                             ToggleWidgetToolAction.PARAM_TOOL_KIND to singleEntry.kind.name,
@@ -844,8 +847,8 @@ class DeskClockGlanceWidget : GlanceAppWidget() {
                             density = density,
                             scalePercent = config.toolBadgeScalePercent,
                             textShadowEnabled = config.textShadowEnabled,
-                            autoSuggestBg = config.toolBadgeAutoSuggestBg,
-                            customBgColorArgb = config.toolBadgeBgColorArgb
+                            autoSuggestBg = config.toolAutoSuggestBgFor(entry.kind),
+                            customBgColorArgb = config.toolBgColorFor(entry.kind)
                         )
                         val openIntent = ToolNotificationManager.buildOpenToolIntent(ctx, entry.targetTab)
                         Box(
@@ -906,26 +909,31 @@ class DeskClockGlanceWidget : GlanceAppWidget() {
                 isLightBg = isLightBg,
                 density = density,
                 scalePercent = config.toolBadgeScalePercent,
-                autoSuggestBg = config.toolBadgeAutoSuggestBg,
-                customBgColorArgb = config.toolBadgeBgColorArgb
+                autoSuggestBg = config.toolAutoSuggestBgFor(entry.kind),
+                customBgColorArgb = config.toolBgColorFor(entry.kind)
             )
+            val gapPx = (4.5f * density * scale).roundToInt().coerceAtLeast(4)
             val remoteViews = RemoteViews(ctx.packageName, R.layout.widget_tool_chronometer).apply {
                 setImageViewBitmap(R.id.widget_tool_pill_backdrop, backdropBmp)
                 setImageViewBitmap(R.id.widget_tool_glyph, glyphBmp)
+                setViewPadding(R.id.widget_tool_glyph, 0, 0, gapPx, 0)
                 setChronometer(R.id.widget_tool_chronometer, chronoBase, null, true)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                     setChronometerCountDown(R.id.widget_tool_chronometer, entry.isCountDown)
                 }
                 setTextColor(R.id.widget_tool_chronometer, accentArgb)
+                // 使用 COMPLEX_UNIT_DIP 與暫停態離屏繪製（11f * density * scale）完全 1:1 一致
                 setTextViewTextSize(
                     R.id.widget_tool_chronometer,
-                    TypedValue.COMPLEX_UNIT_SP,
-                    (11f * scale).coerceIn(9f, 28f)
+                    TypedValue.COMPLEX_UNIT_DIP,
+                    (11f * scale).coerceIn(7f, 36f)
                 )
             }
 
             Box(
-                modifier = GlanceModifier.clickable(actionStartActivity(openIntent)),
+                modifier = GlanceModifier
+                    .size((78f * scale).dp, (22f * scale).dp)
+                    .clickable(actionStartActivity(openIntent)),
                 contentAlignment = Alignment.Center
             ) {
                 AndroidRemoteViews(remoteViews)
@@ -950,8 +958,8 @@ class DeskClockGlanceWidget : GlanceAppWidget() {
                 density = density,
                 scalePercent = config.toolBadgeScalePercent,
                 textShadowEnabled = config.textShadowEnabled,
-                autoSuggestBg = config.toolBadgeAutoSuggestBg,
-                customBgColorArgb = config.toolBadgeBgColorArgb
+                autoSuggestBg = config.toolAutoSuggestBgFor(entry.kind),
+                customBgColorArgb = config.toolBgColorFor(entry.kind)
             )
             Box(
                 modifier = GlanceModifier.clickable(actionStartActivity(openIntent)),

@@ -76,13 +76,21 @@ data class WidgetInstanceConfig(
     val showToolStatusBadge: Boolean = true,                 // 是否於桌面 Widget 右下角顯示鬧／計／碼狀態
     val toolBadgeColorMode: ToolBadgeColorMode = ToolBadgeColorMode.SEMANTIC,
     val toolBadgeCustomColorArgb: Int = WIDGET_COLOR_DEFAULT,
-    val alarmBadgeColorArgb: Int = WIDGET_COLOR_DEFAULT,     // 鬧鐘個別自訂色（0＝沿用預設／區分色）
-    val timerBadgeColorArgb: Int = WIDGET_COLOR_DEFAULT,     // 計時器個別自訂色（0＝沿用預設／區分色）
-    val stopwatchBadgeColorArgb: Int = WIDGET_COLOR_DEFAULT, // 碼錶個別自訂色（0＝沿用預設／區分色）
-    val launcherBadgeColorArgb: Int = WIDGET_COLOR_DEFAULT,  // 空閒微縮入口 (☰) 個別自訂色（0＝沿用預設／日期色）
-    val toolBadgeAutoSuggestBg: Boolean = false,             // 開啟時自動依各按鈕色套用 WCAG 4.5:1 建議底板色
-    val toolBadgeBgColorArgb: Int = WIDGET_COLOR_DEFAULT,    // 工具膠囊／Icon 自訂底板色（0＝預設深黑／米白）
-    val toolBadgeBgOpacity: Int = 35,                        // 膠囊／圓形底板透明度（0% ~ 100%）
+    val alarmBadgeColorArgb: Int = WIDGET_COLOR_DEFAULT,     // 鬧鐘個別按鈕色（0＝沿用預設／區分色）
+    val timerBadgeColorArgb: Int = WIDGET_COLOR_DEFAULT,     // 計時器個別按鈕色
+    val stopwatchBadgeColorArgb: Int = WIDGET_COLOR_DEFAULT, // 碼錶個別按鈕色
+    val launcherBadgeColorArgb: Int = WIDGET_COLOR_DEFAULT,  // 空閒微縮入口 (☰) 個別按鈕色
+    val alarmBadgeBgColorArgb: Int = WIDGET_COLOR_DEFAULT,     // 鬧鐘個別底板色
+    val timerBadgeBgColorArgb: Int = WIDGET_COLOR_DEFAULT,     // 計時器個別底板色
+    val stopwatchBadgeBgColorArgb: Int = WIDGET_COLOR_DEFAULT, // 碼錶個別底板色
+    val launcherBadgeBgColorArgb: Int = WIDGET_COLOR_DEFAULT,  // 空閒個別底板色
+    val alarmBadgeAutoSuggestBg: Boolean = false,              // 鬧鐘智慧底色配色
+    val timerBadgeAutoSuggestBg: Boolean = false,              // 計時器智慧底色配色
+    val stopwatchBadgeAutoSuggestBg: Boolean = false,          // 碼錶智慧底色配色
+    val launcherBadgeAutoSuggestBg: Boolean = false,           // 空閒智慧底色配色
+    val toolBadgeAutoSuggestBg: Boolean = false,               // 舊版全域欄位（向下相容 fallback）
+    val toolBadgeBgColorArgb: Int = WIDGET_COLOR_DEFAULT,      // 舊版全域欄位（向下相容 fallback）
+    val toolBadgeBgOpacity: Int = 35,                          // 膠囊／圓形底板透明度（0% ~ 100%）
     val toolBadgeScalePercent: Int = 100,                    // 膠囊與 Icon 縮放倍率（80% ~ 130%）
     val alarmBadgeDisplayMode: AlarmBadgeDisplayMode = AlarmBadgeDisplayMode.RING_TIME,
     val timerBadgeDisplayMode: TimerBadgeDisplayMode = TimerBadgeDisplayMode.REMAINING,
@@ -99,6 +107,24 @@ data class WidgetInstanceConfig(
      */
     val hasAnySideWidgetEnabled: Boolean
         get() = showWeather || showCalendar
+
+    fun toolBgColorFor(kind: ActiveToolKind): Int = when (kind) {
+        ActiveToolKind.ALARM -> alarmBadgeBgColorArgb
+        ActiveToolKind.TIMER -> timerBadgeBgColorArgb
+        ActiveToolKind.STOPWATCH -> stopwatchBadgeBgColorArgb
+    }.takeIf { it != WIDGET_COLOR_DEFAULT } ?: toolBadgeBgColorArgb
+
+    fun toolAutoSuggestBgFor(kind: ActiveToolKind): Boolean = when (kind) {
+        ActiveToolKind.ALARM -> alarmBadgeAutoSuggestBg
+        ActiveToolKind.TIMER -> timerBadgeAutoSuggestBg
+        ActiveToolKind.STOPWATCH -> stopwatchBadgeAutoSuggestBg
+    } || toolBadgeAutoSuggestBg
+
+    fun resolvedLauncherBgColor(): Int =
+        launcherBadgeBgColorArgb.takeIf { it != WIDGET_COLOR_DEFAULT } ?: toolBadgeBgColorArgb
+
+    fun resolvedLauncherAutoSuggestBg(): Boolean =
+        launcherBadgeAutoSuggestBg || toolBadgeAutoSuggestBg
 }
 
 class WidgetPreferencesRepository(private val context: Context) {
@@ -141,6 +167,14 @@ class WidgetPreferencesRepository(private val context: Context) {
     private fun keyTimerBadgeColor(id: Int) = intPreferencesKey("w_${id}_timer_badge_color")
     private fun keyStopwatchBadgeColor(id: Int) = intPreferencesKey("w_${id}_stopwatch_badge_color")
     private fun keyLauncherBadgeColor(id: Int) = intPreferencesKey("w_${id}_launcher_badge_color")
+    private fun keyAlarmBadgeBgColor(id: Int) = intPreferencesKey("w_${id}_alarm_badge_bg_color")
+    private fun keyTimerBadgeBgColor(id: Int) = intPreferencesKey("w_${id}_timer_badge_bg_color")
+    private fun keyStopwatchBadgeBgColor(id: Int) = intPreferencesKey("w_${id}_stopwatch_badge_bg_color")
+    private fun keyLauncherBadgeBgColor(id: Int) = intPreferencesKey("w_${id}_launcher_badge_bg_color")
+    private fun keyAlarmBadgeAutoSuggestBg(id: Int) = booleanPreferencesKey("w_${id}_alarm_badge_auto_suggest_bg")
+    private fun keyTimerBadgeAutoSuggestBg(id: Int) = booleanPreferencesKey("w_${id}_timer_badge_auto_suggest_bg")
+    private fun keyStopwatchBadgeAutoSuggestBg(id: Int) = booleanPreferencesKey("w_${id}_stopwatch_badge_auto_suggest_bg")
+    private fun keyLauncherBadgeAutoSuggestBg(id: Int) = booleanPreferencesKey("w_${id}_launcher_badge_auto_suggest_bg")
     private fun keyToolBadgeAutoSuggestBg(id: Int) = booleanPreferencesKey("w_${id}_tool_badge_auto_suggest_bg")
     private fun keyToolBadgeBgColor(id: Int) = intPreferencesKey("w_${id}_tool_badge_bg_color")
     private fun keyToolBadgeBgOpacity(id: Int) = intPreferencesKey("w_${id}_tool_badge_bg_opacity")
@@ -230,6 +264,14 @@ class WidgetPreferencesRepository(private val context: Context) {
             timerBadgeColorArgb = prefs[keyTimerBadgeColor(appWidgetId)] ?: WIDGET_COLOR_DEFAULT,
             stopwatchBadgeColorArgb = prefs[keyStopwatchBadgeColor(appWidgetId)] ?: WIDGET_COLOR_DEFAULT,
             launcherBadgeColorArgb = prefs[keyLauncherBadgeColor(appWidgetId)] ?: WIDGET_COLOR_DEFAULT,
+            alarmBadgeBgColorArgb = prefs[keyAlarmBadgeBgColor(appWidgetId)] ?: WIDGET_COLOR_DEFAULT,
+            timerBadgeBgColorArgb = prefs[keyTimerBadgeBgColor(appWidgetId)] ?: WIDGET_COLOR_DEFAULT,
+            stopwatchBadgeBgColorArgb = prefs[keyStopwatchBadgeBgColor(appWidgetId)] ?: WIDGET_COLOR_DEFAULT,
+            launcherBadgeBgColorArgb = prefs[keyLauncherBadgeBgColor(appWidgetId)] ?: WIDGET_COLOR_DEFAULT,
+            alarmBadgeAutoSuggestBg = prefs[keyAlarmBadgeAutoSuggestBg(appWidgetId)] ?: false,
+            timerBadgeAutoSuggestBg = prefs[keyTimerBadgeAutoSuggestBg(appWidgetId)] ?: false,
+            stopwatchBadgeAutoSuggestBg = prefs[keyStopwatchBadgeAutoSuggestBg(appWidgetId)] ?: false,
+            launcherBadgeAutoSuggestBg = prefs[keyLauncherBadgeAutoSuggestBg(appWidgetId)] ?: false,
             toolBadgeAutoSuggestBg = prefs[keyToolBadgeAutoSuggestBg(appWidgetId)] ?: false,
             toolBadgeBgColorArgb = prefs[keyToolBadgeBgColor(appWidgetId)] ?: WIDGET_COLOR_DEFAULT,
             toolBadgeBgOpacity = (prefs[keyToolBadgeBgOpacity(appWidgetId)] ?: 35).coerceIn(0, 100),
@@ -288,6 +330,14 @@ class WidgetPreferencesRepository(private val context: Context) {
             prefs[keyTimerBadgeColor(appWidgetId)] = config.timerBadgeColorArgb
             prefs[keyStopwatchBadgeColor(appWidgetId)] = config.stopwatchBadgeColorArgb
             prefs[keyLauncherBadgeColor(appWidgetId)] = config.launcherBadgeColorArgb
+            prefs[keyAlarmBadgeBgColor(appWidgetId)] = config.alarmBadgeBgColorArgb
+            prefs[keyTimerBadgeBgColor(appWidgetId)] = config.timerBadgeBgColorArgb
+            prefs[keyStopwatchBadgeBgColor(appWidgetId)] = config.stopwatchBadgeBgColorArgb
+            prefs[keyLauncherBadgeBgColor(appWidgetId)] = config.launcherBadgeBgColorArgb
+            prefs[keyAlarmBadgeAutoSuggestBg(appWidgetId)] = config.alarmBadgeAutoSuggestBg
+            prefs[keyTimerBadgeAutoSuggestBg(appWidgetId)] = config.timerBadgeAutoSuggestBg
+            prefs[keyStopwatchBadgeAutoSuggestBg(appWidgetId)] = config.stopwatchBadgeAutoSuggestBg
+            prefs[keyLauncherBadgeAutoSuggestBg(appWidgetId)] = config.launcherBadgeAutoSuggestBg
             prefs[keyToolBadgeAutoSuggestBg(appWidgetId)] = config.toolBadgeAutoSuggestBg
             prefs[keyToolBadgeBgColor(appWidgetId)] = config.toolBadgeBgColorArgb
             prefs[keyToolBadgeBgOpacity(appWidgetId)] = config.toolBadgeBgOpacity.coerceIn(0, 100)
@@ -342,6 +392,14 @@ class WidgetPreferencesRepository(private val context: Context) {
             prefs.remove(keyTimerBadgeColor(appWidgetId))
             prefs.remove(keyStopwatchBadgeColor(appWidgetId))
             prefs.remove(keyLauncherBadgeColor(appWidgetId))
+            prefs.remove(keyAlarmBadgeBgColor(appWidgetId))
+            prefs.remove(keyTimerBadgeBgColor(appWidgetId))
+            prefs.remove(keyStopwatchBadgeBgColor(appWidgetId))
+            prefs.remove(keyLauncherBadgeBgColor(appWidgetId))
+            prefs.remove(keyAlarmBadgeAutoSuggestBg(appWidgetId))
+            prefs.remove(keyTimerBadgeAutoSuggestBg(appWidgetId))
+            prefs.remove(keyStopwatchBadgeAutoSuggestBg(appWidgetId))
+            prefs.remove(keyLauncherBadgeAutoSuggestBg(appWidgetId))
             prefs.remove(keyToolBadgeAutoSuggestBg(appWidgetId))
             prefs.remove(keyToolBadgeBgColor(appWidgetId))
             prefs.remove(keyToolBadgeBgOpacity(appWidgetId))
