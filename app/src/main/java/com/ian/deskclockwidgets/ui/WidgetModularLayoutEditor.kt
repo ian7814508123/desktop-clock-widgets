@@ -307,7 +307,7 @@ fun WidgetModularLayoutCanvas(
             }
         }
 
-        // 5. 工具狀態統一群組模組（鬧鐘／計時／碼錶／空閒共用同一區域）
+        // 5. 工具狀態統一群組模組（以最寬形態「膠囊＋圓形按鈕」等比預覽，所見即所得杜絕截斷）
         if (showToolGroup) {
             DraggableResizableModuleBox(
                 type = WidgetModuleType.TOOL_GROUP,
@@ -321,44 +321,73 @@ fun WidgetModularLayoutCanvas(
                 onUpdateBounds = { newBounds ->
                     latestOnLayoutChange(latestLayout.withBounds(WidgetModuleType.TOOL_GROUP, newBounds))
                 }
-            ) { _, _ ->
+            ) { boxW, boxH ->
                 val isLightBg = isLightAnalog && bgAlpha >= 0.45f
-                val icons = remember(
-                    config.toolBadgeColorMode, config.alarmBadgeColorArgb,
-                    config.timerBadgeColorArgb, config.stopwatchBadgeColorArgb,
-                    config.toolBadgeBgOpacity, config.toolBadgeScalePercent,
-                    config.textShadowEnabled, config.toolBadgeAutoSuggestBg,
-                    config.toolBadgeBgColorArgb, dateTextColorArgb, isLightBg, density
+                val requiredBaseW = if (config.enableWidgetQuickToggle) 108f else 82f
+                val fitScale = minOf(boxH / 24f, boxW / requiredBaseW).coerceIn(0.60f, 3.20f)
+                val renderScalePct = (fitScale * 100f).roundToInt().coerceIn(60, 320)
+                val accent = remember(
+                    config.toolBadgeColorMode, config.timerBadgeColorArgb, dateTextColorArgb
                 ) {
-                    listOf(ActiveToolKind.ALARM, ActiveToolKind.TIMER, ActiveToolKind.STOPWATCH).map { kind ->
-                        val accent = ClockFaceBitmapRenderer.resolveToolAccentColorArgb(kind, config, dateTextColorArgb)
-                        ClockFaceBitmapRenderer.renderToolCircleIconBitmap(
-                            context = context,
-                            kind = kind,
+                    ClockFaceBitmapRenderer.resolveToolAccentColorArgb(ActiveToolKind.TIMER, config, dateTextColorArgb)
+                }
+                val autoSuggest = config.toolAutoSuggestBgFor(ActiveToolKind.TIMER)
+                val customBg = config.toolBgColorFor(ActiveToolKind.TIMER)
+                val pillBmp = remember(
+                    accent, config.toolBadgeBgOpacity, renderScalePct,
+                    config.textShadowEnabled, autoSuggest, customBg, isLightBg, density
+                ) {
+                    ClockFaceBitmapRenderer.renderToolStatusPillBitmap(
+                        context = context,
+                        kind = ActiveToolKind.TIMER,
+                        labelText = "28:45",
+                        accentColorArgb = accent,
+                        bgOpacityPercent = config.toolBadgeBgOpacity,
+                        isLightBg = isLightBg,
+                        density = density,
+                        scalePercent = renderScalePct,
+                        textShadowEnabled = config.textShadowEnabled,
+                        autoSuggestBg = autoSuggest,
+                        customBgColorArgb = customBg
+                    )
+                }
+                val toggleBmp = remember(
+                    config.enableWidgetQuickToggle, accent, config.toolBadgeBgOpacity, renderScalePct,
+                    config.textShadowEnabled, autoSuggest, customBg, isLightBg, density
+                ) {
+                    if (config.enableWidgetQuickToggle) {
+                        ClockFaceBitmapRenderer.renderToolQuickToggleBitmap(
+                            isRunning = true,
                             accentColorArgb = accent,
                             bgOpacityPercent = config.toolBadgeBgOpacity,
                             isLightBg = isLightBg,
                             density = density,
-                            scalePercent = config.toolBadgeScalePercent,
+                            scalePercent = renderScalePct,
                             textShadowEnabled = config.textShadowEnabled,
-                            autoSuggestBg = config.toolBadgeAutoSuggestBg,
-                            customBgColorArgb = config.toolBadgeBgColorArgb
+                            autoSuggestBg = autoSuggest,
+                            customBgColorArgb = customBg
                         )
+                    } else {
+                        null
                     }
                 }
                 Row(
                     modifier = Modifier.fillMaxSize(),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
+                    horizontalArrangement = Arrangement.spacedBy((4f * fitScale).dp, Alignment.Start),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    icons.forEach { bmp ->
+                    Image(
+                        bitmap = pillBmp.asImageBitmap(),
+                        contentDescription = "Tool Pill Preview",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.height((22f * fitScale).dp)
+                    )
+                    if (toggleBmp != null) {
                         Image(
-                            bitmap = bmp.asImageBitmap(),
-                            contentDescription = "Tool Group Module",
+                            bitmap = toggleBmp.asImageBitmap(),
+                            contentDescription = "Tool Toggle Preview",
                             contentScale = ContentScale.Fit,
-                            modifier = Modifier
-                                .weight(1f, fill = false)
-                                .fillMaxSize()
+                            modifier = Modifier.size((22f * fitScale).dp)
                         )
                     }
                 }
