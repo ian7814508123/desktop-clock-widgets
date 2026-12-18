@@ -80,6 +80,8 @@ data class WidgetInstanceConfig(
     val timerBadgeColorArgb: Int = WIDGET_COLOR_DEFAULT,     // 計時器個別自訂色（0＝沿用預設／區分色）
     val stopwatchBadgeColorArgb: Int = WIDGET_COLOR_DEFAULT, // 碼錶個別自訂色（0＝沿用預設／區分色）
     val launcherBadgeColorArgb: Int = WIDGET_COLOR_DEFAULT,  // 空閒微縮入口 (☰) 個別自訂色（0＝沿用預設／日期色）
+    val toolBadgeAutoSuggestBg: Boolean = false,             // 開啟時自動依各按鈕色套用 WCAG 4.5:1 建議底板色
+    val toolBadgeBgColorArgb: Int = WIDGET_COLOR_DEFAULT,    // 工具膠囊／Icon 自訂底板色（0＝預設深黑／米白）
     val toolBadgeBgOpacity: Int = 35,                        // 膠囊／圓形底板透明度（0% ~ 100%）
     val toolBadgeScalePercent: Int = 100,                    // 膠囊與 Icon 縮放倍率（80% ~ 130%）
     val alarmBadgeDisplayMode: AlarmBadgeDisplayMode = AlarmBadgeDisplayMode.RING_TIME,
@@ -87,8 +89,17 @@ data class WidgetInstanceConfig(
     // --- Phase 4：桌面 Widget 互動與工具快捷控制 ---
     val lockedTapAction: LockedWidgetTapAction = LockedWidgetTapAction.OPEN_TOOLS,
     val alwaysShowToolLauncher: Boolean = false,             // 0 項運作中時於右下角常駐低調微縮工具入口（2x1 自動隱藏）
-    val enableWidgetQuickToggle: Boolean = true              // 單項計時器／碼錶膠囊旁顯示「暫停／繼續」零跳轉按鈕
-)
+    val enableWidgetQuickToggle: Boolean = true,             // 單項計時器／碼錶膠囊旁顯示「暫停／繼續」零跳轉按鈕
+    // --- Stage 2：模組化自由拖曳與縮放佈局 ---
+    val useCustomLayout: Boolean = false,
+    val modularLayout: WidgetModularLayout = WidgetModularLayout.clockLeftSideRightPreset()
+) {
+    /**
+     * 判斷是否啟用了任一側邊小工具（天氣或日曆）。
+     */
+    val hasAnySideWidgetEnabled: Boolean
+        get() = showWeather || showCalendar
+}
 
 class WidgetPreferencesRepository(private val context: Context) {
 
@@ -130,6 +141,8 @@ class WidgetPreferencesRepository(private val context: Context) {
     private fun keyTimerBadgeColor(id: Int) = intPreferencesKey("w_${id}_timer_badge_color")
     private fun keyStopwatchBadgeColor(id: Int) = intPreferencesKey("w_${id}_stopwatch_badge_color")
     private fun keyLauncherBadgeColor(id: Int) = intPreferencesKey("w_${id}_launcher_badge_color")
+    private fun keyToolBadgeAutoSuggestBg(id: Int) = booleanPreferencesKey("w_${id}_tool_badge_auto_suggest_bg")
+    private fun keyToolBadgeBgColor(id: Int) = intPreferencesKey("w_${id}_tool_badge_bg_color")
     private fun keyToolBadgeBgOpacity(id: Int) = intPreferencesKey("w_${id}_tool_badge_bg_opacity")
     private fun keyToolBadgeScale(id: Int) = intPreferencesKey("w_${id}_tool_badge_scale")
     private fun keyAlarmBadgeDisplayMode(id: Int) = stringPreferencesKey("w_${id}_alarm_badge_display_mode")
@@ -137,6 +150,8 @@ class WidgetPreferencesRepository(private val context: Context) {
     private fun keyLockedTapAction(id: Int) = stringPreferencesKey("w_${id}_locked_tap_action")
     private fun keyAlwaysShowToolLauncher(id: Int) = booleanPreferencesKey("w_${id}_always_show_tool_launcher")
     private fun keyEnableWidgetQuickToggle(id: Int) = booleanPreferencesKey("w_${id}_enable_widget_quick_toggle")
+    private fun keyUseCustomLayout(id: Int) = booleanPreferencesKey("w_${id}_use_custom_layout")
+    private fun keyModularLayoutJson(id: Int) = stringPreferencesKey("w_${id}_modular_layout_json")
 
     fun configFlow(appWidgetId: Int): Flow<WidgetInstanceConfig> = context.dataStore.data.map { prefs ->
         val layoutStr = prefs[keyLayoutMode(appWidgetId)]
@@ -165,6 +180,17 @@ class WidgetPreferencesRepository(private val context: Context) {
             try { LockedWidgetTapAction.valueOf(it) } catch (_: Exception) { null }
         } ?: LockedWidgetTapAction.OPEN_TOOLS
 
+        val showWeatherVal = prefs[keyShowWeather(appWidgetId)] ?: true
+        val showCalendarVal = prefs[keyShowCalendar(appWidgetId)] ?: true
+        val defaultModular = WidgetModularLayout.defaultFor(
+            hasSideWidget = (showWeatherVal || showCalendarVal) && layoutMode != ClockLayoutMode.SINGLE,
+            sideOnLeft = layoutMode == ClockLayoutMode.DUAL_RIGHT_LARGE
+        )
+        val parsedModular = WidgetModularLayout.fromJsonString(
+            raw = prefs[keyModularLayoutJson(appWidgetId)],
+            fallback = defaultModular
+        )
+
         WidgetInstanceConfig(
             layoutMode = layoutMode,
             smallWidgetContent = smallContent,
@@ -175,8 +201,8 @@ class WidgetPreferencesRepository(private val context: Context) {
             sideWidgetPage = (prefs[keySidePage(appWidgetId)] ?: 0).coerceIn(0, 1),
             is24Hour = prefs[keyIs24Hour(appWidgetId)] ?: false,
             isFahrenheit = prefs[keyIsFahrenheit(appWidgetId)] ?: false,
-            showWeather = prefs[keyShowWeather(appWidgetId)] ?: true,
-            showCalendar = prefs[keyShowCalendar(appWidgetId)] ?: true,
+            showWeather = showWeatherVal,
+            showCalendar = showCalendarVal,
             showBattery = prefs[keyShowBattery(appWidgetId)] ?: false,
             showCornerDate = prefs[keyShowCornerDate(appWidgetId)] ?: true,
             isLocked = prefs[keyIsLocked(appWidgetId)] ?: false,
@@ -204,13 +230,17 @@ class WidgetPreferencesRepository(private val context: Context) {
             timerBadgeColorArgb = prefs[keyTimerBadgeColor(appWidgetId)] ?: WIDGET_COLOR_DEFAULT,
             stopwatchBadgeColorArgb = prefs[keyStopwatchBadgeColor(appWidgetId)] ?: WIDGET_COLOR_DEFAULT,
             launcherBadgeColorArgb = prefs[keyLauncherBadgeColor(appWidgetId)] ?: WIDGET_COLOR_DEFAULT,
+            toolBadgeAutoSuggestBg = prefs[keyToolBadgeAutoSuggestBg(appWidgetId)] ?: false,
+            toolBadgeBgColorArgb = prefs[keyToolBadgeBgColor(appWidgetId)] ?: WIDGET_COLOR_DEFAULT,
             toolBadgeBgOpacity = (prefs[keyToolBadgeBgOpacity(appWidgetId)] ?: 35).coerceIn(0, 100),
             toolBadgeScalePercent = (prefs[keyToolBadgeScale(appWidgetId)] ?: 100).coerceIn(80, 130),
             alarmBadgeDisplayMode = alarmDisplayMode,
             timerBadgeDisplayMode = timerDisplayMode,
             lockedTapAction = lockedTapAction,
             alwaysShowToolLauncher = prefs[keyAlwaysShowToolLauncher(appWidgetId)] ?: false,
-            enableWidgetQuickToggle = prefs[keyEnableWidgetQuickToggle(appWidgetId)] ?: true
+            enableWidgetQuickToggle = prefs[keyEnableWidgetQuickToggle(appWidgetId)] ?: true,
+            useCustomLayout = prefs[keyUseCustomLayout(appWidgetId)] ?: false,
+            modularLayout = parsedModular
         )
     }
 
@@ -258,6 +288,8 @@ class WidgetPreferencesRepository(private val context: Context) {
             prefs[keyTimerBadgeColor(appWidgetId)] = config.timerBadgeColorArgb
             prefs[keyStopwatchBadgeColor(appWidgetId)] = config.stopwatchBadgeColorArgb
             prefs[keyLauncherBadgeColor(appWidgetId)] = config.launcherBadgeColorArgb
+            prefs[keyToolBadgeAutoSuggestBg(appWidgetId)] = config.toolBadgeAutoSuggestBg
+            prefs[keyToolBadgeBgColor(appWidgetId)] = config.toolBadgeBgColorArgb
             prefs[keyToolBadgeBgOpacity(appWidgetId)] = config.toolBadgeBgOpacity.coerceIn(0, 100)
             prefs[keyToolBadgeScale(appWidgetId)] = config.toolBadgeScalePercent.coerceIn(80, 130)
             prefs[keyAlarmBadgeDisplayMode(appWidgetId)] = config.alarmBadgeDisplayMode.name
@@ -265,6 +297,8 @@ class WidgetPreferencesRepository(private val context: Context) {
             prefs[keyLockedTapAction(appWidgetId)] = config.lockedTapAction.name
             prefs[keyAlwaysShowToolLauncher(appWidgetId)] = config.alwaysShowToolLauncher
             prefs[keyEnableWidgetQuickToggle(appWidgetId)] = config.enableWidgetQuickToggle
+            prefs[keyUseCustomLayout(appWidgetId)] = config.useCustomLayout
+            prefs[keyModularLayoutJson(appWidgetId)] = config.modularLayout.toJsonString()
         }
     }
 
@@ -308,6 +342,8 @@ class WidgetPreferencesRepository(private val context: Context) {
             prefs.remove(keyTimerBadgeColor(appWidgetId))
             prefs.remove(keyStopwatchBadgeColor(appWidgetId))
             prefs.remove(keyLauncherBadgeColor(appWidgetId))
+            prefs.remove(keyToolBadgeAutoSuggestBg(appWidgetId))
+            prefs.remove(keyToolBadgeBgColor(appWidgetId))
             prefs.remove(keyToolBadgeBgOpacity(appWidgetId))
             prefs.remove(keyToolBadgeScale(appWidgetId))
             prefs.remove(keyAlarmBadgeDisplayMode(appWidgetId))
@@ -315,6 +351,8 @@ class WidgetPreferencesRepository(private val context: Context) {
             prefs.remove(keyLockedTapAction(appWidgetId))
             prefs.remove(keyAlwaysShowToolLauncher(appWidgetId))
             prefs.remove(keyEnableWidgetQuickToggle(appWidgetId))
+            prefs.remove(keyUseCustomLayout(appWidgetId))
+            prefs.remove(keyModularLayoutJson(appWidgetId))
         }
     }
 }

@@ -8,4 +8,10 @@
         <item name="android:statusBarColor">@android:color/black</item>
     </style>
 
+    <style name="Theme.DeskClockWidgets.WidgetEditor" parent="Theme.DeskClockWidgets">
+        <!-- 透過系統 WindowManager 透出使用者真實桌布（零權限、支援動態桌布）供 1:1 預覽對照 -->
+        <item name="android:windowShowWallpaper">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+    </style>
+
 </resources>

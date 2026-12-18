@@ -50,7 +50,7 @@
             android:taskAffinity=""
             android:excludeFromRecents="true"
             android:launchMode="singleTask"
-            android:theme="@style/Theme.DeskClockWidgets">
+            android:theme="@style/Theme.DeskClockWidgets.WidgetEditor">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
             </intent-filter>
