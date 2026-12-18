@@ -49,6 +49,7 @@ import com.ian.deskclockwidgets.clock.ClockCategory
 import com.ian.deskclockwidgets.clock.ClockFaceRegistry
 import com.ian.deskclockwidgets.data.ActiveToolKind
 import com.ian.deskclockwidgets.data.ModuleBounds
+import com.ian.deskclockwidgets.data.ToolBadgeAlign
 import com.ian.deskclockwidgets.data.UpcomingCalendarEvent
 import com.ian.deskclockwidgets.data.WIDGET_COLOR_DEFAULT
 import com.ian.deskclockwidgets.data.WeatherInfo
@@ -323,8 +324,9 @@ fun WidgetModularLayoutCanvas(
                 }
             ) { boxW, boxH ->
                 val isLightBg = isLightAnalog && bgAlpha >= 0.45f
-                val requiredBaseW = if (config.enableWidgetQuickToggle) 108f else 82f
-                val fitScale = minOf(boxH / 24f, boxW / requiredBaseW).coerceIn(0.60f, 3.20f)
+                val showQuickToggle = config.timerQuickToggleEnabled
+                val requiredBaseW = if (showQuickToggle) 94f else 68f
+                val fitScale = minOf(boxH / 22f, boxW / requiredBaseW).coerceIn(0.60f, 3.20f)
                 val renderScalePct = (fitScale * 100f).roundToInt().coerceIn(60, 320)
                 val accent = remember(
                     config.toolBadgeColorMode, config.timerBadgeColorArgb, dateTextColorArgb
@@ -333,8 +335,9 @@ fun WidgetModularLayoutCanvas(
                 }
                 val autoSuggest = config.toolAutoSuggestBgFor(ActiveToolKind.TIMER)
                 val customBg = config.toolBgColorFor(ActiveToolKind.TIMER)
+                val timerBgOpacity = config.timerBadgeBgOpacity
                 val pillBmp = remember(
-                    accent, config.toolBadgeBgOpacity, renderScalePct,
+                    accent, timerBgOpacity, renderScalePct,
                     config.textShadowEnabled, autoSuggest, customBg, isLightBg, density
                 ) {
                     ClockFaceBitmapRenderer.renderToolStatusPillBitmap(
@@ -342,7 +345,7 @@ fun WidgetModularLayoutCanvas(
                         kind = ActiveToolKind.TIMER,
                         labelText = "28:45",
                         accentColorArgb = accent,
-                        bgOpacityPercent = config.toolBadgeBgOpacity,
+                        bgOpacityPercent = timerBgOpacity,
                         isLightBg = isLightBg,
                         density = density,
                         scalePercent = renderScalePct,
@@ -352,14 +355,14 @@ fun WidgetModularLayoutCanvas(
                     )
                 }
                 val toggleBmp = remember(
-                    config.enableWidgetQuickToggle, accent, config.toolBadgeBgOpacity, renderScalePct,
+                    showQuickToggle, accent, timerBgOpacity, renderScalePct,
                     config.textShadowEnabled, autoSuggest, customBg, isLightBg, density
                 ) {
-                    if (config.enableWidgetQuickToggle) {
+                    if (showQuickToggle) {
                         ClockFaceBitmapRenderer.renderToolQuickToggleBitmap(
                             isRunning = true,
                             accentColorArgb = accent,
-                            bgOpacityPercent = config.toolBadgeBgOpacity,
+                            bgOpacityPercent = timerBgOpacity,
                             isLightBg = isLightBg,
                             density = density,
                             scalePercent = renderScalePct,
@@ -371,9 +374,17 @@ fun WidgetModularLayoutCanvas(
                         null
                     }
                 }
+                val previewHorizAlign = when (config.timerBadgeAlign) {
+                    ToolBadgeAlign.START -> Alignment.Start
+                    ToolBadgeAlign.CENTER -> Alignment.CenterHorizontally
+                    ToolBadgeAlign.END -> Alignment.End
+                }
                 Row(
                     modifier = Modifier.fillMaxSize(),
-                    horizontalArrangement = Arrangement.spacedBy((4f * fitScale).dp, Alignment.Start),
+                    horizontalArrangement = Arrangement.spacedBy(
+                        (4f * fitScale).dp,
+                        previewHorizAlign
+                    ),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Image(
@@ -573,17 +584,15 @@ fun WidgetModularLayoutPanel(
                     fontWeight = FontWeight.SemiBold
                 )
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    LayoutModuleToggleChip("日期", config.showCornerDate, onToggleDate)
-                    LayoutModuleToggleChip("電量", config.showBattery, onToggleBattery)
-                    LayoutModuleToggleChip("工具狀態", config.showToolStatusBadge, onToggleToolStatus)
+                    LayoutModuleToggleChip("日期", config.showCornerDate, onToggleDate, Modifier.weight(1f))
+                    LayoutModuleToggleChip("電量", config.showBattery, onToggleBattery, Modifier.weight(1f))
+                    LayoutModuleToggleChip("工具", config.showToolStatusBadge, onToggleToolStatus, Modifier.weight(1f))
                     if (!isSmallPreview) {
-                        LayoutModuleToggleChip("日曆", config.showCalendar, onToggleCalendar)
-                        LayoutModuleToggleChip("天氣", config.showWeather, onToggleWeather)
+                        LayoutModuleToggleChip("日曆", config.showCalendar, onToggleCalendar, Modifier.weight(1f))
+                        LayoutModuleToggleChip("天氣", config.showWeather, onToggleWeather, Modifier.weight(1f))
                     }
                 }
             }
@@ -633,21 +642,28 @@ fun WidgetModularLayoutPanel(
 private fun LayoutModuleToggleChip(
     label: String,
     enabled: Boolean,
-    onToggle: (Boolean) -> Unit
+    onToggle: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Surface(
         onClick = { onToggle(!enabled) },
         shape = RoundedCornerShape(10.dp),
         color = if (enabled) Color(0xFF273A42) else Color(0xFF23232D),
-        border = BorderStroke(1.dp, if (enabled) Color(0xFF81C7D4) else Color(0xFF343442))
+        border = BorderStroke(1.dp, if (enabled) Color(0xFF81C7D4) else Color(0xFF343442)),
+        modifier = modifier
     ) {
-        Text(
-            text = if (enabled) "✓ $label" else "+ $label",
-            color = if (enabled) Color(0xFF81C7D4) else Color(0xFFB0B0BE),
-            fontSize = 12.sp,
-            fontWeight = if (enabled) FontWeight.Bold else FontWeight.Medium,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-        )
+        Box(
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 7.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = if (enabled) "✓ $label" else "+ $label",
+                color = if (enabled) Color(0xFF81C7D4) else Color(0xFFB0B0BE),
+                fontSize = 11.5.sp,
+                fontWeight = if (enabled) FontWeight.Bold else FontWeight.Medium,
+                maxLines = 1
+            )
+        }
     }
 }
 

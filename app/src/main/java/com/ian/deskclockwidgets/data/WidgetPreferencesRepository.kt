@@ -31,6 +31,15 @@ enum class LockedWidgetTapAction {
 }
 
 /**
+ * 工具狀態群組框內水平對齊方式
+ */
+enum class ToolBadgeAlign {
+    START,  // 置左
+    CENTER, // 置中
+    END     // 置右
+}
+
+/**
  * 代表「使用樣式預設色」的哨兵值（不透明 ARGB 色碼皆為非 0 值）
  */
 const val WIDGET_COLOR_DEFAULT: Int = 0
@@ -88,9 +97,20 @@ data class WidgetInstanceConfig(
     val timerBadgeAutoSuggestBg: Boolean = false,              // 計時器智慧底色配色
     val stopwatchBadgeAutoSuggestBg: Boolean = false,          // 碼錶智慧底色配色
     val launcherBadgeAutoSuggestBg: Boolean = false,           // 空閒智慧底色配色
+    val alarmBadgeBgOpacity: Int = 35,                         // 鬧鐘底板不透明度（0% ~ 100%）
+    val timerBadgeBgOpacity: Int = 35,                         // 計時器底板不透明度
+    val stopwatchBadgeBgOpacity: Int = 35,                     // 碼錶底板不透明度
+    val launcherBadgeBgOpacity: Int = 35,                      // 空閒底板不透明度
+    val alarmBadgeAlign: ToolBadgeAlign = ToolBadgeAlign.END,          // 鬧鐘區域內對齊（置左／置中／置右）
+    val timerBadgeAlign: ToolBadgeAlign = ToolBadgeAlign.END,          // 計時器區域內對齊
+    val stopwatchBadgeAlign: ToolBadgeAlign = ToolBadgeAlign.END,      // 碼錶區域內對齊
+    val launcherBadgeAlign: ToolBadgeAlign = ToolBadgeAlign.END,       // 空閒區域內對齊
+    val timerQuickToggleEnabled: Boolean = true,               // 計時器膠囊旁顯示「暫停／繼續」快捷鈕
+    val stopwatchQuickToggleEnabled: Boolean = true,           // 碼錶膠囊旁顯示「暫停／繼續」快捷鈕
     val toolBadgeAutoSuggestBg: Boolean = false,               // 舊版全域欄位（向下相容 fallback）
     val toolBadgeBgColorArgb: Int = WIDGET_COLOR_DEFAULT,      // 舊版全域欄位（向下相容 fallback）
-    val toolBadgeBgOpacity: Int = 35,                          // 膠囊／圓形底板透明度（0% ~ 100%）
+    val toolBadgeBgOpacity: Int = 35,                          // 舊版全域欄位（向下相容 fallback）
+    val toolBadgeAlignEnd: Boolean = true,                     // 舊版全域欄位（向下相容 fallback）
     val toolBadgeScalePercent: Int = 100,                    // 膠囊與 Icon 縮放倍率（80% ~ 130%）
     val alarmBadgeDisplayMode: AlarmBadgeDisplayMode = AlarmBadgeDisplayMode.RING_TIME,
     val timerBadgeDisplayMode: TimerBadgeDisplayMode = TimerBadgeDisplayMode.REMAINING,
@@ -125,6 +145,24 @@ data class WidgetInstanceConfig(
 
     fun resolvedLauncherAutoSuggestBg(): Boolean =
         launcherBadgeAutoSuggestBg || toolBadgeAutoSuggestBg
+
+    fun toolBgOpacityFor(kind: ActiveToolKind): Int = when (kind) {
+        ActiveToolKind.ALARM -> alarmBadgeBgOpacity
+        ActiveToolKind.TIMER -> timerBadgeBgOpacity
+        ActiveToolKind.STOPWATCH -> stopwatchBadgeBgOpacity
+    }.coerceIn(0, 100)
+
+    fun toolAlignFor(kind: ActiveToolKind): ToolBadgeAlign = when (kind) {
+        ActiveToolKind.ALARM -> alarmBadgeAlign
+        ActiveToolKind.TIMER -> timerBadgeAlign
+        ActiveToolKind.STOPWATCH -> stopwatchBadgeAlign
+    }
+
+    fun toolQuickToggleFor(kind: ActiveToolKind): Boolean = when (kind) {
+        ActiveToolKind.TIMER -> timerQuickToggleEnabled
+        ActiveToolKind.STOPWATCH -> stopwatchQuickToggleEnabled
+        ActiveToolKind.ALARM -> false
+    }
 }
 
 class WidgetPreferencesRepository(private val context: Context) {
@@ -175,9 +213,24 @@ class WidgetPreferencesRepository(private val context: Context) {
     private fun keyTimerBadgeAutoSuggestBg(id: Int) = booleanPreferencesKey("w_${id}_timer_badge_auto_suggest_bg")
     private fun keyStopwatchBadgeAutoSuggestBg(id: Int) = booleanPreferencesKey("w_${id}_stopwatch_badge_auto_suggest_bg")
     private fun keyLauncherBadgeAutoSuggestBg(id: Int) = booleanPreferencesKey("w_${id}_launcher_badge_auto_suggest_bg")
+    private fun keyAlarmBadgeBgOpacity(id: Int) = intPreferencesKey("w_${id}_alarm_badge_bg_opacity")
+    private fun keyTimerBadgeBgOpacity(id: Int) = intPreferencesKey("w_${id}_timer_badge_bg_opacity")
+    private fun keyStopwatchBadgeBgOpacity(id: Int) = intPreferencesKey("w_${id}_stopwatch_badge_bg_opacity")
+    private fun keyLauncherBadgeBgOpacity(id: Int) = intPreferencesKey("w_${id}_launcher_badge_bg_opacity")
+    private fun keyAlarmBadgeAlign(id: Int) = stringPreferencesKey("w_${id}_alarm_badge_align")
+    private fun keyTimerBadgeAlign(id: Int) = stringPreferencesKey("w_${id}_timer_badge_align")
+    private fun keyStopwatchBadgeAlign(id: Int) = stringPreferencesKey("w_${id}_stopwatch_badge_align")
+    private fun keyLauncherBadgeAlign(id: Int) = stringPreferencesKey("w_${id}_launcher_badge_align")
+    private fun keyAlarmBadgeAlignEnd(id: Int) = booleanPreferencesKey("w_${id}_alarm_badge_align_end")
+    private fun keyTimerBadgeAlignEnd(id: Int) = booleanPreferencesKey("w_${id}_timer_badge_align_end")
+    private fun keyStopwatchBadgeAlignEnd(id: Int) = booleanPreferencesKey("w_${id}_stopwatch_badge_align_end")
+    private fun keyLauncherBadgeAlignEnd(id: Int) = booleanPreferencesKey("w_${id}_launcher_badge_align_end")
+    private fun keyTimerQuickToggle(id: Int) = booleanPreferencesKey("w_${id}_timer_quick_toggle")
+    private fun keyStopwatchQuickToggle(id: Int) = booleanPreferencesKey("w_${id}_stopwatch_quick_toggle")
     private fun keyToolBadgeAutoSuggestBg(id: Int) = booleanPreferencesKey("w_${id}_tool_badge_auto_suggest_bg")
     private fun keyToolBadgeBgColor(id: Int) = intPreferencesKey("w_${id}_tool_badge_bg_color")
     private fun keyToolBadgeBgOpacity(id: Int) = intPreferencesKey("w_${id}_tool_badge_bg_opacity")
+    private fun keyToolBadgeAlignEnd(id: Int) = booleanPreferencesKey("w_${id}_tool_badge_align_end")
     private fun keyToolBadgeScale(id: Int) = intPreferencesKey("w_${id}_tool_badge_scale")
     private fun keyAlarmBadgeDisplayMode(id: Int) = stringPreferencesKey("w_${id}_alarm_badge_display_mode")
     private fun keyTimerBadgeDisplayMode(id: Int) = stringPreferencesKey("w_${id}_timer_badge_display_mode")
@@ -213,6 +266,18 @@ class WidgetPreferencesRepository(private val context: Context) {
         val lockedTapAction = prefs[keyLockedTapAction(appWidgetId)]?.let {
             try { LockedWidgetTapAction.valueOf(it) } catch (_: Exception) { null }
         } ?: LockedWidgetTapAction.OPEN_TOOLS
+
+        fun parseAlign(raw: String?, legacyEnd: Boolean?): ToolBadgeAlign {
+            if (!raw.isNullOrBlank()) {
+                try { return ToolBadgeAlign.valueOf(raw) } catch (_: Exception) {}
+            }
+            return if (legacyEnd == false) ToolBadgeAlign.START else ToolBadgeAlign.END
+        }
+        val legacyGlobalAlignEnd = prefs[keyToolBadgeAlignEnd(appWidgetId)]
+        val parsedAlarmAlign = parseAlign(prefs[keyAlarmBadgeAlign(appWidgetId)], prefs[keyAlarmBadgeAlignEnd(appWidgetId)] ?: legacyGlobalAlignEnd)
+        val parsedTimerAlign = parseAlign(prefs[keyTimerBadgeAlign(appWidgetId)], prefs[keyTimerBadgeAlignEnd(appWidgetId)] ?: legacyGlobalAlignEnd)
+        val parsedStopwatchAlign = parseAlign(prefs[keyStopwatchBadgeAlign(appWidgetId)], prefs[keyStopwatchBadgeAlignEnd(appWidgetId)] ?: legacyGlobalAlignEnd)
+        val parsedLauncherAlign = parseAlign(prefs[keyLauncherBadgeAlign(appWidgetId)], prefs[keyLauncherBadgeAlignEnd(appWidgetId)] ?: legacyGlobalAlignEnd)
 
         val showWeatherVal = prefs[keyShowWeather(appWidgetId)] ?: true
         val showCalendarVal = prefs[keyShowCalendar(appWidgetId)] ?: true
@@ -272,9 +337,20 @@ class WidgetPreferencesRepository(private val context: Context) {
             timerBadgeAutoSuggestBg = prefs[keyTimerBadgeAutoSuggestBg(appWidgetId)] ?: false,
             stopwatchBadgeAutoSuggestBg = prefs[keyStopwatchBadgeAutoSuggestBg(appWidgetId)] ?: false,
             launcherBadgeAutoSuggestBg = prefs[keyLauncherBadgeAutoSuggestBg(appWidgetId)] ?: false,
+            alarmBadgeBgOpacity = (prefs[keyAlarmBadgeBgOpacity(appWidgetId)] ?: prefs[keyToolBadgeBgOpacity(appWidgetId)] ?: 35).coerceIn(0, 100),
+            timerBadgeBgOpacity = (prefs[keyTimerBadgeBgOpacity(appWidgetId)] ?: prefs[keyToolBadgeBgOpacity(appWidgetId)] ?: 35).coerceIn(0, 100),
+            stopwatchBadgeBgOpacity = (prefs[keyStopwatchBadgeBgOpacity(appWidgetId)] ?: prefs[keyToolBadgeBgOpacity(appWidgetId)] ?: 35).coerceIn(0, 100),
+            launcherBadgeBgOpacity = (prefs[keyLauncherBadgeBgOpacity(appWidgetId)] ?: prefs[keyToolBadgeBgOpacity(appWidgetId)] ?: 35).coerceIn(0, 100),
+            alarmBadgeAlign = parsedAlarmAlign,
+            timerBadgeAlign = parsedTimerAlign,
+            stopwatchBadgeAlign = parsedStopwatchAlign,
+            launcherBadgeAlign = parsedLauncherAlign,
+            timerQuickToggleEnabled = prefs[keyTimerQuickToggle(appWidgetId)] ?: (prefs[keyEnableWidgetQuickToggle(appWidgetId)] ?: true),
+            stopwatchQuickToggleEnabled = prefs[keyStopwatchQuickToggle(appWidgetId)] ?: (prefs[keyEnableWidgetQuickToggle(appWidgetId)] ?: true),
             toolBadgeAutoSuggestBg = prefs[keyToolBadgeAutoSuggestBg(appWidgetId)] ?: false,
             toolBadgeBgColorArgb = prefs[keyToolBadgeBgColor(appWidgetId)] ?: WIDGET_COLOR_DEFAULT,
             toolBadgeBgOpacity = (prefs[keyToolBadgeBgOpacity(appWidgetId)] ?: 35).coerceIn(0, 100),
+            toolBadgeAlignEnd = prefs[keyToolBadgeAlignEnd(appWidgetId)] ?: true,
             toolBadgeScalePercent = (prefs[keyToolBadgeScale(appWidgetId)] ?: 100).coerceIn(80, 130),
             alarmBadgeDisplayMode = alarmDisplayMode,
             timerBadgeDisplayMode = timerDisplayMode,
@@ -338,9 +414,20 @@ class WidgetPreferencesRepository(private val context: Context) {
             prefs[keyTimerBadgeAutoSuggestBg(appWidgetId)] = config.timerBadgeAutoSuggestBg
             prefs[keyStopwatchBadgeAutoSuggestBg(appWidgetId)] = config.stopwatchBadgeAutoSuggestBg
             prefs[keyLauncherBadgeAutoSuggestBg(appWidgetId)] = config.launcherBadgeAutoSuggestBg
+            prefs[keyAlarmBadgeBgOpacity(appWidgetId)] = config.alarmBadgeBgOpacity.coerceIn(0, 100)
+            prefs[keyTimerBadgeBgOpacity(appWidgetId)] = config.timerBadgeBgOpacity.coerceIn(0, 100)
+            prefs[keyStopwatchBadgeBgOpacity(appWidgetId)] = config.stopwatchBadgeBgOpacity.coerceIn(0, 100)
+            prefs[keyLauncherBadgeBgOpacity(appWidgetId)] = config.launcherBadgeBgOpacity.coerceIn(0, 100)
+            prefs[keyAlarmBadgeAlign(appWidgetId)] = config.alarmBadgeAlign.name
+            prefs[keyTimerBadgeAlign(appWidgetId)] = config.timerBadgeAlign.name
+            prefs[keyStopwatchBadgeAlign(appWidgetId)] = config.stopwatchBadgeAlign.name
+            prefs[keyLauncherBadgeAlign(appWidgetId)] = config.launcherBadgeAlign.name
+            prefs[keyTimerQuickToggle(appWidgetId)] = config.timerQuickToggleEnabled
+            prefs[keyStopwatchQuickToggle(appWidgetId)] = config.stopwatchQuickToggleEnabled
             prefs[keyToolBadgeAutoSuggestBg(appWidgetId)] = config.toolBadgeAutoSuggestBg
             prefs[keyToolBadgeBgColor(appWidgetId)] = config.toolBadgeBgColorArgb
             prefs[keyToolBadgeBgOpacity(appWidgetId)] = config.toolBadgeBgOpacity.coerceIn(0, 100)
+            prefs[keyToolBadgeAlignEnd(appWidgetId)] = config.toolBadgeAlignEnd
             prefs[keyToolBadgeScale(appWidgetId)] = config.toolBadgeScalePercent.coerceIn(80, 130)
             prefs[keyAlarmBadgeDisplayMode(appWidgetId)] = config.alarmBadgeDisplayMode.name
             prefs[keyTimerBadgeDisplayMode(appWidgetId)] = config.timerBadgeDisplayMode.name
@@ -400,9 +487,24 @@ class WidgetPreferencesRepository(private val context: Context) {
             prefs.remove(keyTimerBadgeAutoSuggestBg(appWidgetId))
             prefs.remove(keyStopwatchBadgeAutoSuggestBg(appWidgetId))
             prefs.remove(keyLauncherBadgeAutoSuggestBg(appWidgetId))
+            prefs.remove(keyAlarmBadgeBgOpacity(appWidgetId))
+            prefs.remove(keyTimerBadgeBgOpacity(appWidgetId))
+            prefs.remove(keyStopwatchBadgeBgOpacity(appWidgetId))
+            prefs.remove(keyLauncherBadgeBgOpacity(appWidgetId))
+            prefs.remove(keyAlarmBadgeAlign(appWidgetId))
+            prefs.remove(keyTimerBadgeAlign(appWidgetId))
+            prefs.remove(keyStopwatchBadgeAlign(appWidgetId))
+            prefs.remove(keyLauncherBadgeAlign(appWidgetId))
+            prefs.remove(keyAlarmBadgeAlignEnd(appWidgetId))
+            prefs.remove(keyTimerBadgeAlignEnd(appWidgetId))
+            prefs.remove(keyStopwatchBadgeAlignEnd(appWidgetId))
+            prefs.remove(keyLauncherBadgeAlignEnd(appWidgetId))
+            prefs.remove(keyTimerQuickToggle(appWidgetId))
+            prefs.remove(keyStopwatchQuickToggle(appWidgetId))
             prefs.remove(keyToolBadgeAutoSuggestBg(appWidgetId))
             prefs.remove(keyToolBadgeBgColor(appWidgetId))
             prefs.remove(keyToolBadgeBgOpacity(appWidgetId))
+            prefs.remove(keyToolBadgeAlignEnd(appWidgetId))
             prefs.remove(keyToolBadgeScale(appWidgetId))
             prefs.remove(keyAlarmBadgeDisplayMode(appWidgetId))
             prefs.remove(keyTimerBadgeDisplayMode(appWidgetId))

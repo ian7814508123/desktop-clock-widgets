@@ -64,6 +64,7 @@ import com.ian.deskclockwidgets.data.ClockToolsRepository
 import com.ian.deskclockwidgets.data.LockedWidgetTapAction
 import com.ian.deskclockwidgets.data.SmallWidgetContent
 import com.ian.deskclockwidgets.data.TimerBadgeDisplayMode
+import com.ian.deskclockwidgets.data.ToolBadgeAlign
 import com.ian.deskclockwidgets.data.UpcomingCalendarEvent
 import com.ian.deskclockwidgets.data.WeatherInfo
 import com.ian.deskclockwidgets.data.WeatherRepository
@@ -354,13 +355,22 @@ class DeskClockGlanceWidget : GlanceAppWidget() {
                 val toolH = (toolB.h * availH).coerceAtLeast(20f)
                 val single = toolsSummary.singleEntry
                 val requiredBaseWidthDp = when {
-                    toolsSummary.isEmpty -> 24f
-                    toolsSummary.entries.size >= 2 -> toolsSummary.entries.size * 24f + (toolsSummary.entries.size - 1) * 4f + 2f
-                    single != null && config.enableWidgetQuickToggle &&
-                            (single.kind == ActiveToolKind.TIMER || single.kind == ActiveToolKind.STOPWATCH) -> 108f
-                    else -> 82f
+                    toolsSummary.isEmpty -> 22f
+                    toolsSummary.entries.size >= 2 -> toolsSummary.entries.size * 24f + (toolsSummary.entries.size - 1) * 4f
+                    single != null && config.toolQuickToggleFor(single.kind) -> 94f
+                    else -> 68f
                 }
-                val maxByHeight = (toolH / 24f) * 100f
+                val alignMode = when {
+                    toolsSummary.isEmpty -> config.launcherBadgeAlign
+                    single != null -> config.toolAlignFor(single.kind)
+                    else -> if (config.toolBadgeAlignEnd) ToolBadgeAlign.END else ToolBadgeAlign.START
+                }
+                val boxAlignment = when (alignMode) {
+                    ToolBadgeAlign.START -> Alignment.CenterStart
+                    ToolBadgeAlign.CENTER -> Alignment.Center
+                    ToolBadgeAlign.END -> Alignment.CenterEnd
+                }
+                val maxByHeight = (toolH / 22f) * 100f
                 val maxByWidth = (toolW / requiredBaseWidthDp) * 100f
                 val effectiveToolScale = minOf(maxByHeight, maxByWidth).roundToInt().coerceIn(60, 320)
                 Box(
@@ -371,7 +381,7 @@ class DeskClockGlanceWidget : GlanceAppWidget() {
                 ) {
                     Box(
                         modifier = GlanceModifier.size(toolW.dp, toolH.dp),
-                        contentAlignment = Alignment.CenterStart
+                        contentAlignment = boxAlignment
                     ) {
                         ToolStatusCornerContent(
                             ctx = ctx,
@@ -755,7 +765,7 @@ class DeskClockGlanceWidget : GlanceAppWidget() {
                 )
                 val launcherBmp = ClockFaceBitmapRenderer.renderToolLauncherMiniButtonBitmap(
                     accentColorArgb = launcherAccent,
-                    bgOpacityPercent = config.toolBadgeBgOpacity,
+                    bgOpacityPercent = config.launcherBadgeBgOpacity,
                     isLightBg = isLightBg,
                     density = density,
                     scalePercent = config.toolBadgeScalePercent,
@@ -788,9 +798,7 @@ class DeskClockGlanceWidget : GlanceAppWidget() {
                         density = density,
                         scale = scale
                     )
-                    if (config.enableWidgetQuickToggle &&
-                        (singleEntry.kind == ActiveToolKind.TIMER || singleEntry.kind == ActiveToolKind.STOPWATCH)
-                    ) {
+                    if (config.toolQuickToggleFor(singleEntry.kind)) {
                         Spacer(modifier = GlanceModifier.width((4f * scale).dp))
                         val accentArgb = ClockFaceBitmapRenderer.resolveToolAccentColorArgb(
                             kind = singleEntry.kind,
@@ -800,7 +808,7 @@ class DeskClockGlanceWidget : GlanceAppWidget() {
                         val toggleBmp = ClockFaceBitmapRenderer.renderToolQuickToggleBitmap(
                             isRunning = singleEntry.isRunning,
                             accentColorArgb = accentArgb,
-                            bgOpacityPercent = config.toolBadgeBgOpacity,
+                            bgOpacityPercent = config.toolBgOpacityFor(singleEntry.kind),
                             isLightBg = isLightBg,
                             density = density,
                             scalePercent = config.toolBadgeScalePercent,
@@ -842,7 +850,7 @@ class DeskClockGlanceWidget : GlanceAppWidget() {
                             context = ctx,
                             kind = entry.kind,
                             accentColorArgb = accentArgb,
-                            bgOpacityPercent = config.toolBadgeBgOpacity,
+                            bgOpacityPercent = config.toolBgOpacityFor(entry.kind),
                             isLightBg = isLightBg,
                             density = density,
                             scalePercent = config.toolBadgeScalePercent,
@@ -904,8 +912,9 @@ class DeskClockGlanceWidget : GlanceAppWidget() {
                 scalePercent = config.toolBadgeScalePercent
             )
             val backdropBmp = ClockFaceBitmapRenderer.renderToolLivePillBackdropBitmap(
+                context = ctx,
                 accentColorArgb = accentArgb,
-                bgOpacityPercent = config.toolBadgeBgOpacity,
+                bgOpacityPercent = config.toolBgOpacityFor(entry.kind),
                 isLightBg = isLightBg,
                 density = density,
                 scalePercent = config.toolBadgeScalePercent,
@@ -932,7 +941,7 @@ class DeskClockGlanceWidget : GlanceAppWidget() {
 
             Box(
                 modifier = GlanceModifier
-                    .size((78f * scale).dp, (22f * scale).dp)
+                    .size((68f * scale).dp, (22f * scale).dp)
                     .clickable(actionStartActivity(openIntent)),
                 contentAlignment = Alignment.Center
             ) {
@@ -953,7 +962,7 @@ class DeskClockGlanceWidget : GlanceAppWidget() {
                 kind = entry.kind,
                 labelText = resolvedLabel,
                 accentColorArgb = accentArgb,
-                bgOpacityPercent = config.toolBadgeBgOpacity,
+                bgOpacityPercent = config.toolBgOpacityFor(entry.kind),
                 isLightBg = isLightBg,
                 density = density,
                 scalePercent = config.toolBadgeScalePercent,
@@ -962,14 +971,16 @@ class DeskClockGlanceWidget : GlanceAppWidget() {
                 customBgColorArgb = config.toolBgColorFor(entry.kind)
             )
             Box(
-                modifier = GlanceModifier.clickable(actionStartActivity(openIntent)),
+                modifier = GlanceModifier
+                    .size((68f * scale).dp, (22f * scale).dp)
+                    .clickable(actionStartActivity(openIntent)),
                 contentAlignment = Alignment.Center
             ) {
                 Image(
                     provider = ImageProvider(pillBmp),
                     contentDescription = resolvedLabel,
                     contentScale = ContentScale.Fit,
-                    modifier = GlanceModifier.height((22f * scale).dp)
+                    modifier = GlanceModifier.fillMaxSize()
                 )
             }
         }
