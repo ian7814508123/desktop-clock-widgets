@@ -5,7 +5,11 @@ import android.app.Activity
 import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.drawable.ColorDrawable
+import android.os.Build
 import android.os.Bundle
+import android.util.SizeF
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -16,6 +20,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -83,6 +88,8 @@ import com.ian.deskclockwidgets.data.LockedWidgetTapAction
 import com.ian.deskclockwidgets.data.SmallWidgetContent
 import com.ian.deskclockwidgets.data.WeatherRepository
 import com.ian.deskclockwidgets.data.WidgetInstanceConfig
+import com.ian.deskclockwidgets.data.WidgetModularLayout
+import com.ian.deskclockwidgets.data.WidgetModuleType
 import com.ian.deskclockwidgets.data.WidgetPreferencesRepository
 import com.ian.deskclockwidgets.rememberBatteryState
 import com.ian.deskclockwidgets.tools.ToolNotificationManager
@@ -108,6 +115,9 @@ class WidgetConfigActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
+        window.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
+
         setResult(RESULT_CANCELED)
 
         appWidgetId = intent?.extras?.getInt(
@@ -126,7 +136,7 @@ class WidgetConfigActivity : ComponentActivity() {
             MaterialTheme(colorScheme = WidgetEditorColorScheme) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
-                    color = Color(0xFF0E0E12)
+                    color = Color.Transparent
                 ) {
                     WidgetGestureEditorScreen(
                         appWidgetId = appWidgetId,
@@ -181,9 +191,10 @@ private fun WidgetGestureEditorScreen(
     var isSettingsOpen by remember { mutableStateOf(false) }
     var editorMode by remember { mutableStateOf(WidgetEditorMode.STYLE_SWITCH) }
     var selectedTarget by remember { mutableStateOf(WidgetEditTarget.GLOBAL) }
-    var toolBadgePreviewMode by remember { mutableStateOf(ToolBadgePreviewMode.COMMON) }
+    var selectedModule by remember { mutableStateOf(WidgetModuleType.CLOCK) }
+    var toolBadgePreviewMode by remember { mutableStateOf(ToolBadgePreviewMode.ALARM) }
 
-    // 依據桌面實際尺寸（直向取 MIN_WIDTH × MAX_HEIGHT，橫向取 MAX_WIDTH × MIN_HEIGHT）精準偵測比例與尺寸層級
+    // 依據桌面實際尺寸（優先讀取 Android 12+ OPTION_APPWIDGET_SIZES，否則退回 MIN/MAX dp）精準 1:1 還原大小與比例
     val isDeviceLandscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
             android.content.res.Configuration.ORIENTATION_LANDSCAPE
     val widgetMetrics = remember(appWidgetId, isDeviceLandscape) {
@@ -194,30 +205,48 @@ private fun WidgetGestureEditorScreen(
         val minH = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
         val maxH = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
 
-        val actualW = if (isDeviceLandscape) maxW.takeIf { it > 0 } ?: minW else minW
-        val actualH = if (isDeviceLandscape) minH.takeIf { it > 0 } ?: maxH else maxH.takeIf { it > 0 } ?: minH
+        val exactSizeFromApi31: SizeF? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            @Suppress("DEPRECATION")
+            val sizes = opts.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES)
+            if (!sizes.isNullOrEmpty()) {
+                if (isDeviceLandscape) {
+                    sizes.maxByOrNull { it.width / it.height.coerceAtLeast(1f) }
+                } else {
+                    sizes.minByOrNull { it.width / it.height.coerceAtLeast(1f) }
+                }
+            } else {
+                null
+            }
+        } else {
+            null
+        }
+
+        val actualW = exactSizeFromApi31?.width?.toInt()?.takeIf { it > 0 }
+            ?: if (isDeviceLandscape) maxW.takeIf { it > 0 } ?: minW else minW
+        val actualH = exactSizeFromApi31?.height?.toInt()?.takeIf { it > 0 }
+            ?: if (isDeviceLandscape) minH.takeIf { it > 0 } ?: maxH else maxH.takeIf { it > 0 } ?: minH
 
         if (actualW > 0 && actualH > 0) {
             val tier = when {
                 actualW < 230 && actualH < 100 -> "2x1"
-                actualW < 230 -> "2x2"
+                actualW < 230 && actualH < 240 -> "2x2"
                 actualH < 140 -> "4x1"
                 else -> "4x2"
             }
-            val ratio = (actualW.toFloat() / actualH.toFloat()).coerceIn(0.85f, 3.6f)
-            Triple(tier, ratio, actualW)
+            Triple(tier, actualW, actualH)
         } else {
             val providerName = manager.getAppWidgetInfo(appWidgetId)?.provider?.className.orEmpty()
             when {
-                providerName.endsWith("DeskClockWidget2x1Receiver") -> Triple("2x1", 2.0f, 140)
-                providerName.endsWith("DeskClockWidget2x2Receiver") -> Triple("2x2", 1.0f, 140)
-                providerName.endsWith("DeskClockWidget4x1Receiver") -> Triple("4x1", 3.2f, 280)
-                else -> Triple("4x2", 1.65f, 280)
+                providerName.endsWith("DeskClockWidget2x1Receiver") -> Triple("2x1", 156, 72)
+                providerName.endsWith("DeskClockWidget2x2Receiver") -> Triple("2x2", 156, 156)
+                providerName.endsWith("DeskClockWidget4x1Receiver") -> Triple("4x1", 320, 84)
+                else -> Triple("4x2", 320, 168)
             }
         }
     }
     val previewTier = widgetMetrics.first
-    val previewAspect = widgetMetrics.second
+    val actualWidgetWidthDp = widgetMetrics.second.coerceIn(110, 1000)
+    val actualWidgetHeightDp = widgetMetrics.third.coerceIn(56, 1000)
     val isSmallPreview = previewTier == "2x2" || previewTier == "2x1"
 
     // 預覽用資料（快取天氣 + 行事曆 + 電量）
@@ -321,17 +350,25 @@ private fun WidgetGestureEditorScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(Color.Transparent)
             .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(horizontal = 20.dp, vertical = 16.dp),
+            .padding(horizontal = 20.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        // 頂部標題與控制按鈕（鎖定 + 設定）
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+        // 頂部標題與控制按鈕（深色半透明浮動條，讓下方預覽區 100% 透出真實桌布）
+        Surface(
+            color = Color(0xDD0E0E12),
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth()
         ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = stringResource(R.string.widget_editor_title),
@@ -404,6 +441,7 @@ private fun WidgetGestureEditorScreen(
                         )
                     }
                 }
+            }
             }
         }
 
@@ -498,63 +536,73 @@ private fun WidgetGestureEditorScreen(
                 }
             }
 
-            val previewWidthFraction = when (previewTier) {
-                "2x2" -> 0.58f
-                "2x1" -> 0.64f
-                else -> 1.0f
-            }
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(previewWidthFraction)
-                    .aspectRatio(previewAspect)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(
-                        Brush.linearGradient(
-                            colors = listOf(
-                                Color(0xFF2E3B59),
-                                Color(0xFF4A3B5C),
-                                Color(0xFF284B52)
-                            )
-                        )
-                    )
+            // 1:1 實際尺寸預覽容器（背景完全透明直接透出真實系統桌布，超出可視空間才等比縮放）
+            BoxWithConstraints(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.Center
             ) {
-                // 模擬手機桌布光暈，讓透明度調整一目了然
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    drawCircle(
-                        color = Color(0xFF81C7D4).copy(alpha = 0.28f),
-                        radius = size.height * 0.65f,
-                        center = Offset(size.width * 0.22f, size.height * 0.30f)
-                    )
-                    drawCircle(
-                        color = Color(0xFFFFB74D).copy(alpha = 0.24f),
-                        radius = size.height * 0.55f,
-                        center = Offset(size.width * 0.78f, size.height * 0.72f)
-                    )
-                }
+                val maxAvailW = maxWidth.value.coerceAtLeast(120f)
+                val maxAvailH = if (editorMode == WidgetEditorMode.APPEARANCE_EDIT) 220f else 280f
+                val fitScale = minOf(
+                    1f,
+                    maxAvailW / actualWidgetWidthDp.toFloat(),
+                    maxAvailH / actualWidgetHeightDp.toFloat()
+                ).coerceIn(0.22f, 1f)
+                val renderedW = (actualWidgetWidthDp * fitScale).dp
+                val renderedH = (actualWidgetHeightDp * fitScale).dp
 
-                Surface(
-                    shape = RoundedCornerShape(24.dp),
-                    color = Color.Transparent,
-                    border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.22f)),
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(4.dp)
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    if (editorMode == WidgetEditorMode.APPEARANCE_EDIT) {
-                        WidgetAppearancePreview(
-                            config = current,
-                            isSmallPreview = isSmallPreview,
-                            previewTier = previewTier,
-                            batteryState = batteryState,
-                            weatherData = if (current.showWeather) previewDataWeather else null,
-                            calendarEvents = if (current.showCalendar) previewDataEvents else emptyList(),
-                            dynamicPalette = dynamicPalette,
-                            selectedTarget = selectedTarget,
-                            onSelectTarget = { selectedTarget = it },
-                            toolBadgePreviewMode = toolBadgePreviewMode
-                        )
-                    } else {
+                    Box(
+                        modifier = Modifier
+                            .width(renderedW)
+                            .height(renderedH)
+                            .clip(RoundedCornerShape(24.dp))
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(24.dp),
+                            color = Color.Transparent,
+                            border = BorderStroke(1.2.dp, Color.White.copy(alpha = 0.28f)),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(4.dp)
+                        ) {
+                    when (editorMode) {
+                        WidgetEditorMode.LAYOUT_EDIT -> {
+                            WidgetModularLayoutCanvas(
+                                config = current,
+                                previewTier = previewTier,
+                                batteryState = batteryState,
+                                weatherData = if (current.showWeather) previewDataWeather else null,
+                                calendarEvents = if (current.showCalendar) previewDataEvents else emptyList(),
+                                dynamicPalette = dynamicPalette,
+                                selectedModule = selectedModule,
+                                onSelectModule = { selectedModule = it },
+                                onLayoutChange = { newLayout ->
+                                    config = current.copy(
+                                        useCustomLayout = true,
+                                        modularLayout = newLayout
+                                    )
+                                }
+                            )
+                        }
+                        WidgetEditorMode.APPEARANCE_EDIT -> {
+                            WidgetAppearancePreview(
+                                config = current,
+                                isSmallPreview = isSmallPreview,
+                                previewTier = previewTier,
+                                batteryState = batteryState,
+                                weatherData = if (current.showWeather) previewDataWeather else null,
+                                calendarEvents = if (current.showCalendar) previewDataEvents else emptyList(),
+                                dynamicPalette = dynamicPalette,
+                                selectedTarget = selectedTarget,
+                                onSelectTarget = { selectedTarget = it },
+                                toolBadgePreviewMode = toolBadgePreviewMode
+                            )
+                        }
+                        WidgetEditorMode.STYLE_SWITCH -> {
                         when {
                             // 小尺寸（2x2 / 2x1）且選擇「純小工具」：直接預覽側邊小工具（上下滑切換日曆／天氣）
                             isSmallPreview && current.smallWidgetContent == SmallWidgetContent.SIDE_WIDGET -> {
@@ -705,62 +753,150 @@ private fun WidgetGestureEditorScreen(
                                 }
                             }
                         }
+                        }
+                    }
+                        }
+                    }
+                    Surface(
+                        color = Color(0xB80E0E12),
+                        shape = RoundedCornerShape(999.dp)
+                    ) {
+                        Text(
+                            text = "${actualWidgetWidthDp} × ${actualWidgetHeightDp} dp",
+                            color = Color(0xFFE0E0EA),
+                            fontSize = 10.5.sp,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                        )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
-            if (editorMode == WidgetEditorMode.STYLE_SWITCH) {
-                Text(
-                    text = "${stringResource(R.string.tutorial_swipe_title)}：${stringResource(R.string.tutorial_swipe_desc)}  •  ${stringResource(R.string.tutorial_two_finger_tap_title)}：${stringResource(R.string.tutorial_two_finger_tap_desc)}",
-                    color = Color(0xFF9A9AA6),
-                    fontSize = 11.5.sp
-                )
-            } else {
-                WidgetTargetSelectorRow(
-                    availableTargets = availableTargets,
-                    selectedTarget = selectedTarget,
-                    onSelectTarget = { selectedTarget = it }
-                )
+            when (editorMode) {
+                WidgetEditorMode.STYLE_SWITCH -> {
+                    Surface(
+                        color = Color(0xC80E0E12),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text(
+                            text = "${stringResource(R.string.tutorial_swipe_title)}：${stringResource(R.string.tutorial_swipe_desc)}  •  ${stringResource(R.string.tutorial_two_finger_tap_title)}：${stringResource(R.string.tutorial_two_finger_tap_desc)}",
+                            color = Color(0xFFD0D0DC),
+                            fontSize = 11.5.sp,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        )
+                    }
+                }
+                WidgetEditorMode.LAYOUT_EDIT -> {
+                    WidgetModularLayoutPanel(
+                        config = current,
+                        isSmallPreview = isSmallPreview,
+                        selectedModule = selectedModule,
+                        onToggleDate = { enabled -> config = current.copy(showCornerDate = enabled) },
+                        onToggleBattery = { enabled -> config = current.copy(showBattery = enabled) },
+                        onToggleToolStatus = { enabled -> config = current.copy(showToolStatusBadge = enabled) },
+                        onToggleCalendar = { enabled ->
+                            if (enabled && ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED) {
+                                calendarPermissionLauncher.launch(Manifest.permission.READ_CALENDAR)
+                            }
+                            val nextHasSide = enabled || current.showWeather
+                            val nextLayoutMode = when {
+                                !nextHasSide -> ClockLayoutMode.SINGLE
+                                current.layoutMode == ClockLayoutMode.SINGLE -> ClockLayoutMode.DUAL_LEFT_LARGE
+                                else -> current.layoutMode
+                            }
+                            config = current.copy(
+                                showCalendar = enabled,
+                                sideWidgetPage = if (enabled && !current.showWeather) 0 else current.sideWidgetPage,
+                                layoutMode = nextLayoutMode
+                            )
+                        },
+                        onToggleWeather = { enabled ->
+                            if (enabled) {
+                                val hasLoc = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+                                        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                                if (!hasLoc) {
+                                    locationPermissionLauncher.launch(
+                                        arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+                                    )
+                                }
+                            }
+                            val nextHasSide = enabled || current.showCalendar
+                            val nextLayoutMode = when {
+                                !nextHasSide -> ClockLayoutMode.SINGLE
+                                current.layoutMode == ClockLayoutMode.SINGLE -> ClockLayoutMode.DUAL_LEFT_LARGE
+                                else -> current.layoutMode
+                            }
+                            config = current.copy(
+                                showWeather = enabled,
+                                sideWidgetPage = if (enabled && !current.showCalendar) 1 else current.sideWidgetPage,
+                                layoutMode = nextLayoutMode
+                            )
+                        },
+                        onApplyPreset = { preset, customEnabled, mode ->
+                            config = current.copy(
+                                useCustomLayout = customEnabled,
+                                modularLayout = preset,
+                                layoutMode = mode,
+                                showWeather = if (mode == ClockLayoutMode.SINGLE) false else (current.showWeather || !current.showCalendar),
+                                showCalendar = if (mode == ClockLayoutMode.SINGLE) false else current.showCalendar
+                            )
+                        }
+                    )
+                }
+                WidgetEditorMode.APPEARANCE_EDIT -> {
+                    WidgetTargetSelectorRow(
+                        availableTargets = availableTargets,
+                        selectedTarget = selectedTarget,
+                        onSelectTarget = { selectedTarget = it }
+                    )
 
-                Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
 
-                // 依選中元件動態展開可自訂外觀面板（含底板與背景）
-                WidgetAppearanceInspectorPanel(
-                    config = current,
-                    selectedTarget = selectedTarget,
-                    onConfigChange = { config = it },
-                    toolBadgePreviewMode = toolBadgePreviewMode,
-                    onToolBadgePreviewModeChange = { toolBadgePreviewMode = it },
-                    modifier = Modifier.weight(1f, fill = false)
-                )
+                    // 依選中元件動態展開可自訂外觀面板（含底板與背景）
+                    WidgetAppearanceInspectorPanel(
+                        config = current,
+                        selectedTarget = selectedTarget,
+                        onConfigChange = { config = it },
+                        toolBadgePreviewMode = toolBadgePreviewMode,
+                        onToolBadgePreviewModeChange = { toolBadgePreviewMode = it },
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                }
             }
         }
 
         // 底部確認與取消按鈕
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        Surface(
+            color = Color(0xDD0E0E12),
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth()
         ) {
-            OutlinedButton(
-                onClick = onCancel,
-                modifier = Modifier.weight(1f)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(text = stringResource(android.R.string.cancel))
-            }
-            Button(
-                onClick = { onSave(current) },
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFF81C7D4),
-                    contentColor = Color(0xFF041E49)
-                ),
-                modifier = Modifier.weight(1.6f)
-            ) {
-                Text(
-                    text = stringResource(R.string.widget_editor_save),
-                    fontWeight = FontWeight.Bold
-                )
+                OutlinedButton(
+                    onClick = onCancel,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(text = stringResource(android.R.string.cancel))
+                }
+                Button(
+                    onClick = { onSave(current) },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFF81C7D4),
+                        contentColor = Color(0xFF041E49)
+                    ),
+                    modifier = Modifier.weight(1.6f)
+                ) {
+                    Text(
+                        text = stringResource(R.string.widget_editor_save),
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
         }
     }
@@ -786,7 +922,13 @@ private fun WidgetGestureEditorScreen(
                         calendarPermissionLauncher.launch(Manifest.permission.READ_CALENDAR)
                     }
                 }
-                config = updated
+                val syncedHasSide = updated.showWeather || updated.showCalendar
+                val syncedLayoutMode = when {
+                    !syncedHasSide -> ClockLayoutMode.SINGLE
+                    updated.layoutMode == ClockLayoutMode.SINGLE -> ClockLayoutMode.DUAL_LEFT_LARGE
+                    else -> updated.layoutMode
+                }
+                config = updated.copy(layoutMode = syncedLayoutMode)
             },
             onDismiss = { isSettingsOpen = false }
         )
@@ -823,36 +965,6 @@ private fun WidgetSettingsDialog(
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold
                 )
-
-                // 版面模式（僅 4x1 / 4x2 以上寬尺寸顯示；2x1 / 2x2 直接於預覽畫面二選一）
-                if (!isSmallWidget) {
-                    Text(
-                        text = stringResource(R.string.layout_section_title),
-                        color = Color(0xFF81C7D4),
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    listOf(
-                        ClockLayoutMode.SINGLE to stringResource(R.string.layout_single),
-                        ClockLayoutMode.DUAL_LEFT_LARGE to stringResource(R.string.layout_dual_left),
-                        ClockLayoutMode.DUAL_RIGHT_LARGE to stringResource(R.string.layout_dual_right)
-                    ).forEach { (mode, label) ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onConfigChange(config.copy(layoutMode = mode)) }
-                                .padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(
-                                selected = config.layoutMode == mode,
-                                onClick = { onConfigChange(config.copy(layoutMode = mode)) }
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(text = label, color = Color.White, fontSize = 14.sp)
-                        }
-                    }
-                }
 
                 WidgetToggleRow(
                     title = stringResource(R.string.pref_battery_title),

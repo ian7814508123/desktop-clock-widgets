@@ -20,6 +20,7 @@ import com.ian.deskclockwidgets.data.ActiveToolKind
 import com.ian.deskclockwidgets.data.ToolBadgeColorMode
 import com.ian.deskclockwidgets.data.WIDGET_COLOR_DEFAULT
 import com.ian.deskclockwidgets.data.WidgetInstanceConfig
+import com.ian.deskclockwidgets.ui.theme.SurfaceColorAdvisor
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -693,7 +694,7 @@ object ClockFaceBitmapRenderer {
         density: Float
     ): Bitmap {
         val d = density.coerceIn(1.5f, 4f)
-        val scale = scalePercent.coerceIn(80, 140) / 100f
+        val scale = scalePercent.coerceIn(80, 320) / 100f
         val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = textColorArgb
             textSize = 11.5f * d * scale
@@ -727,7 +728,7 @@ object ClockFaceBitmapRenderer {
         textShadowEnabled: Boolean = false
     ): Bitmap {
         val safeLevel = level.coerceIn(0, 100)
-        val scale = scalePercent.coerceIn(80, 140) / 100f
+        val scale = scalePercent.coerceIn(80, 320) / 100f
         val d = density.coerceIn(1.5f, 4f) * scale
         val heightPx = (20f * d).roundToInt().coerceAtLeast(24)
 
@@ -838,24 +839,26 @@ object ClockFaceBitmapRenderer {
     }
 
     /**
-     * 解析工具狀態膠囊／Icon 的前景與框線色（支援語意區分色／跟隨日期文字色／四項獨立自訂色）。
+     * 解析工具狀態膠囊／Icon 的前景與框線色：
+     * 優先採用各工具獨立自訂色；未自訂時依語意區分色或跟隨日期色。
      */
     fun resolveToolAccentColorArgb(
         kind: ActiveToolKind,
         config: WidgetInstanceConfig,
         dateTextColorArgb: Int
     ): Int {
+        val perToolColor = when (kind) {
+            ActiveToolKind.ALARM -> config.alarmBadgeColorArgb
+            ActiveToolKind.TIMER -> config.timerBadgeColorArgb
+            ActiveToolKind.STOPWATCH -> config.stopwatchBadgeColorArgb
+        }
+        if (perToolColor != WIDGET_COLOR_DEFAULT) return perToolColor
+
         return when (config.toolBadgeColorMode) {
             ToolBadgeColorMode.SEMANTIC -> kind.semanticColorArgb
             ToolBadgeColorMode.FOLLOW_TEXT -> dateTextColorArgb
             ToolBadgeColorMode.CUSTOM -> {
-                val perToolColor = when (kind) {
-                    ActiveToolKind.ALARM -> config.alarmBadgeColorArgb
-                    ActiveToolKind.TIMER -> config.timerBadgeColorArgb
-                    ActiveToolKind.STOPWATCH -> config.stopwatchBadgeColorArgb
-                }
-                perToolColor.takeIf { it != WIDGET_COLOR_DEFAULT }
-                    ?: config.toolBadgeCustomColorArgb.takeIf { it != WIDGET_COLOR_DEFAULT }
+                config.toolBadgeCustomColorArgb.takeIf { it != WIDGET_COLOR_DEFAULT }
                     ?: kind.semanticColorArgb
             }
         }
@@ -868,10 +871,12 @@ object ClockFaceBitmapRenderer {
         config: WidgetInstanceConfig,
         dateTextColorArgb: Int
     ): Int {
+        if (config.launcherBadgeColorArgb != WIDGET_COLOR_DEFAULT) {
+            return config.launcherBadgeColorArgb
+        }
         return when (config.toolBadgeColorMode) {
             ToolBadgeColorMode.CUSTOM -> {
-                config.launcherBadgeColorArgb.takeIf { it != WIDGET_COLOR_DEFAULT }
-                    ?: config.toolBadgeCustomColorArgb.takeIf { it != WIDGET_COLOR_DEFAULT }
+                config.toolBadgeCustomColorArgb.takeIf { it != WIDGET_COLOR_DEFAULT }
                     ?: dateTextColorArgb
             }
             ToolBadgeColorMode.SEMANTIC,
@@ -885,13 +890,73 @@ object ClockFaceBitmapRenderer {
         ActiveToolKind.STOPWATCH -> R.drawable.ic_tool_stopwatch
     }
 
-    private fun resolveToolFillColorArgb(bgOpacityPercent: Int, isLightBg: Boolean): Int {
+    private fun resolveToolFillColorArgb(
+        accentColorArgb: Int,
+        bgOpacityPercent: Int,
+        isLightBg: Boolean,
+        autoSuggestBg: Boolean = false,
+        customBgColorArgb: Int = WIDGET_COLOR_DEFAULT
+    ): Int {
         val alpha = ((bgOpacityPercent.coerceIn(0, 100) / 100f) * 255f).roundToInt().coerceIn(0, 255)
-        return if (isLightBg) {
-            Color.argb(alpha, 255, 252, 240)
-        } else {
-            Color.argb(alpha, 14, 14, 20)
+        if (alpha == 0) return Color.TRANSPARENT
+        val baseRgb = when {
+            autoSuggestBg -> SurfaceColorAdvisor.suggestSurfaceColor(accentColorArgb)
+            customBgColorArgb != WIDGET_COLOR_DEFAULT -> customBgColorArgb
+            isLightBg -> Color.rgb(255, 252, 240)
+            else -> Color.rgb(14, 14, 20)
         }
+        return Color.argb(alpha, Color.red(baseRgb), Color.green(baseRgb), Color.blue(baseRgb))
+    }
+
+    /**
+     * 繪製即時 Chronometer 膠囊專用「純外框＋獨立底板填色」底圖，避免外層主色滲透導致文字難辨。
+     */
+    fun renderToolLivePillBackdropBitmap(
+        accentColorArgb: Int,
+        bgOpacityPercent: Int,
+        isLightBg: Boolean,
+        density: Float,
+        scalePercent: Int = 100,
+        autoSuggestBg: Boolean = false,
+        customBgColorArgb: Int = WIDGET_COLOR_DEFAULT
+    ): Bitmap {
+        val scale = scalePercent.coerceIn(80, 320) / 100f
+        val d = density.coerceIn(1.5f, 4f)
+        val heightPx = (22f * d * scale).roundToInt().coerceIn(30, 240)
+        val widthPx = (78f * d * scale).roundToInt().coerceAtLeast(heightPx * 2)
+        val strokeW = (1.3f * d * scale).coerceAtLeast(2f)
+        val margin = strokeW / 2f + 0.5f * d
+
+        val bmp = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        canvas.drawColor(Color.TRANSPARENT)
+
+        val pillRect = RectF(margin, margin, widthPx - margin, heightPx - margin)
+        val cornerRadius = pillRect.height() / 2f
+
+        val fillColor = resolveToolFillColorArgb(
+            accentColorArgb = accentColorArgb,
+            bgOpacityPercent = bgOpacityPercent,
+            isLightBg = isLightBg,
+            autoSuggestBg = autoSuggestBg,
+            customBgColorArgb = customBgColorArgb
+        )
+        if (Color.alpha(fillColor) > 0) {
+            val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = fillColor
+                style = Paint.Style.FILL
+            }
+            canvas.drawRoundRect(pillRect, cornerRadius, cornerRadius, fillPaint)
+        }
+
+        val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = accentColorArgb
+            style = Paint.Style.STROKE
+            strokeWidth = strokeW
+        }
+        canvas.drawRoundRect(pillRect, cornerRadius, cornerRadius, strokePaint)
+
+        return bmp
     }
 
     /**
@@ -904,7 +969,7 @@ object ClockFaceBitmapRenderer {
         density: Float,
         scalePercent: Int = 100
     ): Bitmap {
-        val scale = scalePercent.coerceIn(80, 130) / 100f
+        val scale = scalePercent.coerceIn(80, 320) / 100f
         val d = density.coerceIn(1.5f, 4f)
         val sizePx = (16f * d * scale).roundToInt().coerceIn(20, 96)
         val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
@@ -930,11 +995,13 @@ object ClockFaceBitmapRenderer {
         isLightBg: Boolean,
         density: Float,
         scalePercent: Int = 100,
-        textShadowEnabled: Boolean = false
+        textShadowEnabled: Boolean = false,
+        autoSuggestBg: Boolean = false,
+        customBgColorArgb: Int = WIDGET_COLOR_DEFAULT
     ): Bitmap {
-        val scale = scalePercent.coerceIn(80, 130) / 100f
+        val scale = scalePercent.coerceIn(80, 320) / 100f
         val d = density.coerceIn(1.5f, 4f)
-        val sizePx = (24f * d * scale).roundToInt().coerceIn(32, 128)
+        val sizePx = (24f * d * scale).roundToInt().coerceIn(32, 260)
         val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
         canvas.drawColor(Color.TRANSPARENT)
@@ -946,7 +1013,13 @@ object ClockFaceBitmapRenderer {
         val radius = (sizePx / 2f - pad).coerceAtLeast(4f)
 
         val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = resolveToolFillColorArgb(bgOpacityPercent, isLightBg)
+            color = resolveToolFillColorArgb(
+                accentColorArgb = accentColorArgb,
+                bgOpacityPercent = bgOpacityPercent,
+                isLightBg = isLightBg,
+                autoSuggestBg = autoSuggestBg,
+                customBgColorArgb = customBgColorArgb
+            )
             style = Paint.Style.FILL
         }
         canvas.drawCircle(cx, cy, radius, fillPaint)
@@ -982,11 +1055,13 @@ object ClockFaceBitmapRenderer {
         isLightBg: Boolean,
         density: Float,
         scalePercent: Int = 100,
-        textShadowEnabled: Boolean = false
+        textShadowEnabled: Boolean = false,
+        autoSuggestBg: Boolean = false,
+        customBgColorArgb: Int = WIDGET_COLOR_DEFAULT
     ): Bitmap {
-        val scale = scalePercent.coerceIn(80, 130) / 100f
+        val scale = scalePercent.coerceIn(80, 320) / 100f
         val d = density.coerceIn(1.5f, 4f)
-        val heightPx = (22f * d * scale).roundToInt().coerceIn(30, 112)
+        val heightPx = (22f * d * scale).roundToInt().coerceIn(30, 240)
         val strokeW = (1.3f * d * scale).coerceAtLeast(2f)
         val margin = strokeW / 2f + if (textShadowEnabled) 1.5f * d else 0.5f * d
 
@@ -1015,7 +1090,13 @@ object ClockFaceBitmapRenderer {
         val cornerRadius = pillRect.height() / 2f
 
         val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = resolveToolFillColorArgb(bgOpacityPercent, isLightBg)
+            color = resolveToolFillColorArgb(
+                accentColorArgb = accentColorArgb,
+                bgOpacityPercent = bgOpacityPercent,
+                isLightBg = isLightBg,
+                autoSuggestBg = autoSuggestBg,
+                customBgColorArgb = customBgColorArgb
+            )
             style = Paint.Style.FILL
         }
         canvas.drawRoundRect(pillRect, cornerRadius, cornerRadius, fillPaint)
@@ -1051,11 +1132,13 @@ object ClockFaceBitmapRenderer {
         isLightBg: Boolean,
         density: Float,
         scalePercent: Int = 100,
-        textShadowEnabled: Boolean = false
+        textShadowEnabled: Boolean = false,
+        autoSuggestBg: Boolean = false,
+        customBgColorArgb: Int = WIDGET_COLOR_DEFAULT
     ): Bitmap {
-        val scale = scalePercent.coerceIn(80, 130) / 100f
+        val scale = scalePercent.coerceIn(80, 320) / 100f
         val d = density.coerceIn(1.5f, 4f)
-        val sizePx = (22f * d * scale).roundToInt().coerceIn(30, 112)
+        val sizePx = (22f * d * scale).roundToInt().coerceIn(30, 240)
         val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
         canvas.drawColor(Color.TRANSPARENT)
@@ -1066,12 +1149,14 @@ object ClockFaceBitmapRenderer {
         val cy = sizePx / 2f
         val radius = (sizePx / 2f - pad).coerceAtLeast(4f)
 
-        val subtleAlpha = ((bgOpacityPercent.coerceIn(0, 100) * 0.72f / 100f) * 255f).roundToInt().coerceIn(28, 200)
-        val fillColor = if (isLightBg) {
-            Color.argb(subtleAlpha, 255, 252, 240)
-        } else {
-            Color.argb(subtleAlpha, 14, 14, 20)
-        }
+        val subtleOpacity = (bgOpacityPercent.coerceIn(0, 100) * 0.78f).roundToInt().coerceIn(0, 100)
+        val fillColor = resolveToolFillColorArgb(
+            accentColorArgb = accentColorArgb,
+            bgOpacityPercent = subtleOpacity,
+            isLightBg = isLightBg,
+            autoSuggestBg = autoSuggestBg,
+            customBgColorArgb = customBgColorArgb
+        )
         val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = fillColor
             style = Paint.Style.FILL
@@ -1125,11 +1210,13 @@ object ClockFaceBitmapRenderer {
         isLightBg: Boolean,
         density: Float,
         scalePercent: Int = 100,
-        textShadowEnabled: Boolean = false
+        textShadowEnabled: Boolean = false,
+        autoSuggestBg: Boolean = false,
+        customBgColorArgb: Int = WIDGET_COLOR_DEFAULT
     ): Bitmap {
-        val scale = scalePercent.coerceIn(80, 130) / 100f
+        val scale = scalePercent.coerceIn(80, 320) / 100f
         val d = density.coerceIn(1.5f, 4f)
-        val sizePx = (22f * d * scale).roundToInt().coerceIn(30, 112)
+        val sizePx = (22f * d * scale).roundToInt().coerceIn(30, 240)
         val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
         canvas.drawColor(Color.TRANSPARENT)
@@ -1141,7 +1228,13 @@ object ClockFaceBitmapRenderer {
         val radius = (sizePx / 2f - pad).coerceAtLeast(4f)
 
         val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = resolveToolFillColorArgb(bgOpacityPercent, isLightBg)
+            color = resolveToolFillColorArgb(
+                accentColorArgb = accentColorArgb,
+                bgOpacityPercent = bgOpacityPercent,
+                isLightBg = isLightBg,
+                autoSuggestBg = autoSuggestBg,
+                customBgColorArgb = customBgColorArgb
+            )
             style = Paint.Style.FILL
         }
         canvas.drawCircle(cx, cy, radius, fillPaint)

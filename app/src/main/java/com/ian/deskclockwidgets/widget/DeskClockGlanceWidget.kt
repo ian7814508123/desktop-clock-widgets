@@ -88,9 +88,9 @@ class DeskClockGlanceWidget : GlanceAppWidget() {
         private val XLARGE_FOLD_4X3 = DpSize(340.dp, 200.dp)
     }
 
-    override val sizeMode: SizeMode = SizeMode.Responsive(
-        setOf(SMALL_BAR_2X1, SMALL_SQUARE_2X2, MEDIUM_BAR_4X1, LARGE_DESK_4X2, XLARGE_FOLD_4X3)
-    )
+    // 使用 SizeMode.Exact 讓 LocalSize.current 取得桌面 Launcher 實際分配的精準 dp 寬高（如 389×281 dp），
+    // 徹底解決 Responsive 固定桶上限（340×200 dp）造成桌面底部留白與縮小落差的問題。
+    override val sizeMode: SizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)
@@ -142,7 +142,20 @@ class DeskClockGlanceWidget : GlanceAppWidget() {
                 modifier = rootModifier,
                 contentAlignment = Alignment.Center
             ) {
+                val isTiny2x1 = size.width < MEDIUM_BAR_4X1.width && size.height < 100.dp
                 when {
+                    // Stage 2：使用者於「佈局調整」自訂拖曳縮放後的模組化自由佈局
+                    config.useCustomLayout && !isTiny2x1 -> {
+                        ModularCustomWidgetLayout(
+                            ctx = ctx,
+                            size = size,
+                            config = config,
+                            weather = weatherInfo,
+                            events = calendarEvents,
+                            batteryInfo = batteryInfo,
+                            toolsSummary = toolsSummary
+                        )
+                    }
                     // 2x1 / 2x2 小尺寸：二選一（純時鐘 或 純小工具），避免硬塞跑版
                     size.width < MEDIUM_BAR_4X1.width -> {
                         SmallWidgetLayout(
@@ -177,6 +190,193 @@ class DeskClockGlanceWidget : GlanceAppWidget() {
                             events = calendarEvents,
                             batteryInfo = batteryInfo,
                             toolsSummary = toolsSummary
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun ModularCustomWidgetLayout(
+        ctx: Context,
+        size: DpSize,
+        config: WidgetInstanceConfig,
+        weather: WeatherInfo?,
+        events: List<UpcomingCalendarEvent>,
+        batteryInfo: Pair<Int, Boolean>?,
+        toolsSummary: ActiveToolsSummary
+    ) {
+        val availW = (size.width.value - 8f).coerceAtLeast(80f)
+        val availH = (size.height.value - 8f).coerceAtLeast(48f)
+        val density = ctx.resources.displayMetrics.density.coerceAtLeast(2f)
+        val layout = config.modularLayout
+
+        val category = ClockCategory.fromPageIndex(config.clockCategoryPage)
+        val isLightAnalog = !config.useDynamicTheme &&
+                config.customBgColorArgb == com.ian.deskclockwidgets.data.WIDGET_COLOR_DEFAULT &&
+                category == ClockCategory.ANALOG &&
+                (config.analogStyleIdx % 3 == 0)
+        val bgAlpha = config.backgroundOpacity.coerceIn(0, 100) / 100f
+        val dynamicPalette = if (config.useDynamicTheme) resolveWidgetDynamicPalette(ctx) else null
+        val isLightBg = isLightAnalog && bgAlpha >= 0.45f
+        val dateTextColorArgb = when {
+            config.dateTextColorArgb != com.ian.deskclockwidgets.data.WIDGET_COLOR_DEFAULT -> config.dateTextColorArgb
+            dynamicPalette != null -> dynamicPalette.accentArgb
+            isLightBg -> android.graphics.Color.parseColor("#181818")
+            else -> android.graphics.Color.parseColor("#E0E0EA")
+        }
+
+        Box(
+            modifier = GlanceModifier.fillMaxSize(),
+            contentAlignment = Alignment.TopStart
+        ) {
+            // 1. 時鐘模組
+            val clockB = layout.clock
+            val clockW = (clockB.w * availW).coerceAtLeast(40f)
+            val clockH = (clockB.h * availH).coerceAtLeast(32f)
+            Box(
+                modifier = GlanceModifier.padding(
+                    start = (clockB.x * availW).dp,
+                    top = (clockB.y * availH).dp
+                )
+            ) {
+                ClockPane(
+                    ctx = ctx,
+                    config = config,
+                    targetWidthDp = clockW,
+                    targetHeightDp = clockH,
+                    batteryInfo = null,
+                    showDate = false,
+                    toolsSummary = ActiveToolsSummary(),
+                    allowToolStatus = false,
+                    modifier = GlanceModifier.size(clockW.dp, clockH.dp)
+                )
+            }
+
+            // 2. 側邊小工具模組（開啟天氣或日曆時顯示）
+            if (config.hasAnySideWidgetEnabled) {
+                val sideB = layout.sideWidget
+                val sideW = (sideB.w * availW).coerceAtLeast(40f)
+                val sideH = (sideB.h * availH).coerceAtLeast(32f)
+                Box(
+                    modifier = GlanceModifier.padding(
+                        start = (sideB.x * availW).dp,
+                        top = (sideB.y * availH).dp
+                    )
+                ) {
+                    SideToolPane(
+                        ctx = ctx,
+                        config = config,
+                        weather = weather,
+                        events = events,
+                        targetWidthDp = sideW,
+                        targetHeightDp = sideH,
+                        compact = sideH < 95f,
+                        modifier = GlanceModifier.size(sideW.dp, sideH.dp)
+                    )
+                }
+            }
+
+            // 3. 電量模組（依模組框高度自由縮放，跳脫滑桿上限）
+            if (batteryInfo != null) {
+                val batB = layout.battery
+                val batW = (batB.w * availW).coerceAtLeast(24f)
+                val batH = (batB.h * availH).coerceAtLeast(14f)
+                val batScalePct = ((batH / 16f) * 100f).roundToInt().coerceIn(80, 320)
+                val batBmp = ClockFaceBitmapRenderer.renderBatteryBadgeBitmap(
+                    level = batteryInfo.first,
+                    isCharging = batteryInfo.second,
+                    isLightBg = isLightBg,
+                    density = density,
+                    overrideTextColorArgb = config.dateTextColorArgb,
+                    scalePercent = batScalePct,
+                    textShadowEnabled = config.textShadowEnabled
+                )
+                Box(
+                    modifier = GlanceModifier.padding(
+                        start = (batB.x * availW).dp,
+                        top = (batB.y * availH).dp
+                    )
+                ) {
+                    Box(
+                        modifier = GlanceModifier.size(batW.dp, batH.dp),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        Image(
+                            provider = ImageProvider(batBmp),
+                            contentDescription = "Battery",
+                            contentScale = ContentScale.Fit,
+                            modifier = GlanceModifier.fillMaxSize()
+                        )
+                    }
+                }
+            }
+
+            // 4. 日期模組（依模組框高度自由縮放，跳脫滑桿上限）
+            if (config.showCornerDate) {
+                val dateB = layout.date
+                val dateW = (dateB.w * availW).coerceAtLeast(36f)
+                val dateH = (dateB.h * availH).coerceAtLeast(16f)
+                val dateStr = SimpleDateFormat("EEEE, M月d日", Locale.getDefault()).format(Date())
+                val dateScalePct = ((dateH / 18f) * 100f).roundToInt().coerceIn(80, 320)
+                val dateBmp = ClockFaceBitmapRenderer.renderDateBadgeBitmap(
+                    dateText = dateStr,
+                    textColorArgb = dateTextColorArgb,
+                    scalePercent = dateScalePct,
+                    textShadowEnabled = config.textShadowEnabled,
+                    density = density
+                )
+                Box(
+                    modifier = GlanceModifier.padding(
+                        start = (dateB.x * availW).dp,
+                        top = (dateB.y * availH).dp
+                    )
+                ) {
+                    Box(
+                        modifier = GlanceModifier.size(dateW.dp, dateH.dp),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        Image(
+                            provider = ImageProvider(dateBmp),
+                            contentDescription = dateStr,
+                            contentScale = ContentScale.Fit,
+                            modifier = GlanceModifier.fillMaxSize()
+                        )
+                    }
+                }
+            }
+
+            // 5. 工具狀態群組（鬧鐘／計時／碼錶／空閒共用同一槽位，依框高與框寬等比自適應）
+            if (config.showToolStatusBadge && (!toolsSummary.isEmpty || config.alwaysShowToolLauncher)) {
+                val toolB = layout.toolGroup
+                val toolW = (toolB.w * availW).coerceAtLeast(36f)
+                val toolH = (toolB.h * availH).coerceAtLeast(20f)
+                // 依高度與寬度共同約束縮放，避免單項膠囊或 3 顆圓形圖示超出模組框
+                val maxByHeight = (toolH / 24f) * 100f
+                val maxByWidth = if (toolsSummary.entries.size >= 2) {
+                    (toolW / (toolsSummary.entries.size * 26f)) * 100f
+                } else {
+                    (toolW / 86f) * 100f
+                }
+                val effectiveToolScale = minOf(maxByHeight, maxByWidth).roundToInt().coerceIn(80, 320)
+                Box(
+                    modifier = GlanceModifier.padding(
+                        start = (toolB.x * availW).dp,
+                        top = (toolB.y * availH).dp
+                    )
+                ) {
+                    Box(
+                        modifier = GlanceModifier.size(toolW.dp, toolH.dp),
+                        contentAlignment = Alignment.CenterEnd
+                    ) {
+                        ToolStatusCornerContent(
+                            ctx = ctx,
+                            config = config.copy(toolBadgeScalePercent = effectiveToolScale),
+                            toolsSummary = toolsSummary,
+                            dateTextColorArgb = dateTextColorArgb,
+                            isLightBg = isLightBg,
+                            density = density
                         )
                     }
                 }
@@ -515,15 +715,36 @@ class DeskClockGlanceWidget : GlanceAppWidget() {
         isLightBg: Boolean,
         density: Float
     ) {
-        val scale = config.toolBadgeScalePercent.coerceIn(80, 130) / 100f
-        val singleEntry = toolsSummary.singleEntry
-
         Box(
             modifier = GlanceModifier
                 .fillMaxSize()
                 .padding(end = 8.dp, bottom = 5.dp),
             contentAlignment = Alignment.BottomEnd
         ) {
+            ToolStatusCornerContent(
+                ctx = ctx,
+                config = config,
+                toolsSummary = toolsSummary,
+                dateTextColorArgb = dateTextColorArgb,
+                isLightBg = isLightBg,
+                density = density
+            )
+        }
+    }
+
+    @Composable
+    private fun ToolStatusCornerContent(
+        ctx: Context,
+        config: WidgetInstanceConfig,
+        toolsSummary: ActiveToolsSummary,
+        dateTextColorArgb: Int,
+        isLightBg: Boolean,
+        density: Float
+    ) {
+        val scale = config.toolBadgeScalePercent.coerceIn(80, 320) / 100f
+        val singleEntry = toolsSummary.singleEntry
+
+        run {
             if (toolsSummary.isEmpty) {
                 val launcherAccent = ClockFaceBitmapRenderer.resolveLauncherAccentColorArgb(
                     config = config,
@@ -535,7 +756,9 @@ class DeskClockGlanceWidget : GlanceAppWidget() {
                     isLightBg = isLightBg,
                     density = density,
                     scalePercent = config.toolBadgeScalePercent,
-                    textShadowEnabled = config.textShadowEnabled
+                    textShadowEnabled = config.textShadowEnabled,
+                    autoSuggestBg = config.toolBadgeAutoSuggestBg,
+                    customBgColorArgb = config.toolBadgeBgColorArgb
                 )
                 val openToolsIntent = ToolNotificationManager.buildOpenToolIntent(ctx, ClockToolTab.ALARM)
                 Box(
@@ -578,7 +801,9 @@ class DeskClockGlanceWidget : GlanceAppWidget() {
                             isLightBg = isLightBg,
                             density = density,
                             scalePercent = config.toolBadgeScalePercent,
-                            textShadowEnabled = config.textShadowEnabled
+                            textShadowEnabled = config.textShadowEnabled,
+                            autoSuggestBg = config.toolBadgeAutoSuggestBg,
+                            customBgColorArgb = config.toolBadgeBgColorArgb
                         )
                         val toggleParams = actionParametersOf(
                             ToggleWidgetToolAction.PARAM_TOOL_KIND to singleEntry.kind.name,
@@ -618,7 +843,9 @@ class DeskClockGlanceWidget : GlanceAppWidget() {
                             isLightBg = isLightBg,
                             density = density,
                             scalePercent = config.toolBadgeScalePercent,
-                            textShadowEnabled = config.textShadowEnabled
+                            textShadowEnabled = config.textShadowEnabled,
+                            autoSuggestBg = config.toolBadgeAutoSuggestBg,
+                            customBgColorArgb = config.toolBadgeBgColorArgb
                         )
                         val openIntent = ToolNotificationManager.buildOpenToolIntent(ctx, entry.targetTab)
                         Box(
@@ -673,13 +900,18 @@ class DeskClockGlanceWidget : GlanceAppWidget() {
                 density = density,
                 scalePercent = config.toolBadgeScalePercent
             )
-            val fillAlpha = config.toolBadgeBgOpacity.coerceIn(0, 100) / 100f
-            val pillFill = if (isLightBg) {
-                Color(0xFFFFFCF0).copy(alpha = fillAlpha)
-            } else {
-                Color(0xFF0E0E14).copy(alpha = fillAlpha)
-            }
+            val backdropBmp = ClockFaceBitmapRenderer.renderToolLivePillBackdropBitmap(
+                accentColorArgb = accentArgb,
+                bgOpacityPercent = config.toolBadgeBgOpacity,
+                isLightBg = isLightBg,
+                density = density,
+                scalePercent = config.toolBadgeScalePercent,
+                autoSuggestBg = config.toolBadgeAutoSuggestBg,
+                customBgColorArgb = config.toolBadgeBgColorArgb
+            )
             val remoteViews = RemoteViews(ctx.packageName, R.layout.widget_tool_chronometer).apply {
+                setImageViewBitmap(R.id.widget_tool_pill_backdrop, backdropBmp)
+                setImageViewBitmap(R.id.widget_tool_glyph, glyphBmp)
                 setChronometer(R.id.widget_tool_chronometer, chronoBase, null, true)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                     setChronometerCountDown(R.id.widget_tool_chronometer, entry.isCountDown)
@@ -688,34 +920,15 @@ class DeskClockGlanceWidget : GlanceAppWidget() {
                 setTextViewTextSize(
                     R.id.widget_tool_chronometer,
                     TypedValue.COMPLEX_UNIT_SP,
-                    (11f * scale).coerceIn(9f, 15f)
+                    (11f * scale).coerceIn(9f, 28f)
                 )
             }
 
             Box(
-                modifier = GlanceModifier
-                    .background(ColorProvider(Color(accentArgb).copy(alpha = 0.88f)))
-                    .cornerRadius(999.dp)
-                    .padding(1.dp)
-                    .clickable(actionStartActivity(openIntent)),
+                modifier = GlanceModifier.clickable(actionStartActivity(openIntent)),
                 contentAlignment = Alignment.Center
             ) {
-                Row(
-                    modifier = GlanceModifier
-                        .background(ColorProvider(pillFill))
-                        .cornerRadius(999.dp)
-                        .padding(horizontal = (6f * scale).dp, vertical = (2.5f * scale).dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Image(
-                        provider = ImageProvider(glyphBmp),
-                        contentDescription = entry.kind.name,
-                        contentScale = ContentScale.Fit,
-                        modifier = GlanceModifier.size((13f * scale).dp)
-                    )
-                    Spacer(modifier = GlanceModifier.width((4f * scale).dp))
-                    AndroidRemoteViews(remoteViews)
-                }
+                AndroidRemoteViews(remoteViews)
             }
         } else {
             val resolvedLabel = when {
@@ -736,7 +949,9 @@ class DeskClockGlanceWidget : GlanceAppWidget() {
                 isLightBg = isLightBg,
                 density = density,
                 scalePercent = config.toolBadgeScalePercent,
-                textShadowEnabled = config.textShadowEnabled
+                textShadowEnabled = config.textShadowEnabled,
+                autoSuggestBg = config.toolBadgeAutoSuggestBg,
+                customBgColorArgb = config.toolBadgeBgColorArgb
             )
             Box(
                 modifier = GlanceModifier.clickable(actionStartActivity(openIntent)),
@@ -766,7 +981,11 @@ class DeskClockGlanceWidget : GlanceAppWidget() {
         val density = ctx.resources.displayMetrics.density.coerceAtLeast(2f)
         val bmpW = (targetWidthDp * density).roundToInt().coerceIn(160, 700)
         val bmpH = (targetHeightDp * density).roundToInt().coerceIn(90, 600)
-        val showWeatherTab = (config.sideWidgetPage % 2 == 1)
+        val showWeatherTab = when {
+            config.showWeather && !config.showCalendar -> true
+            !config.showWeather && config.showCalendar -> false
+            else -> (config.sideWidgetPage % 2 == 1)
+        }
 
         val dynamicPalette = if (config.useDynamicTheme) resolveWidgetDynamicPalette(ctx) else null
         val bitmap = if (showWeatherTab) {

@@ -3,16 +3,44 @@
     android:layout_width="wrap_content"
     android:layout_height="wrap_content">
 
-    <Chronometer
-        android:id="@+id/widget_tool_chronometer"
+    <ImageView
+        android:id="@+id/widget_tool_pill_backdrop"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY" />
+
+    <LinearLayout
+        android:id="@+id/widget_tool_pill_content"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:includeFontPadding="false"
-        android:maxLines="1"
-        android:singleLine="true"
-        android:textColor="#FFFFFFFF"
-        android:textSize="11.5sp"
-        android:textStyle="bold"
-        android:typeface="monospace" />
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="7dp"
+        android:paddingTop="3.5dp"
+        android:paddingEnd="7.5dp"
+        android:paddingBottom="3.5dp">
+
+        <ImageView
+            android:id="@+id/widget_tool_glyph"
+            android:layout_width="13dp"
+            android:layout_height="13dp"
+            android:layout_marginEnd="4.5dp"
+            android:importantForAccessibility="no"
+            android:scaleType="fitCenter" />
+
+        <Chronometer
+            android:id="@+id/widget_tool_chronometer"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:singleLine="true"
+            android:textColor="#FFFFFFFF"
+            android:textSize="11.5sp"
+            android:textStyle="bold"
+            android:typeface="monospace" />
+
+    </LinearLayout>
 
 </FrameLayout>
