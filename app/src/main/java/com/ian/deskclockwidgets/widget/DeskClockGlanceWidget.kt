@@ -50,7 +50,6 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.ian.deskclockwidgets.ClockLayoutMode
-import com.ian.deskclockwidgets.MainActivity
 import com.ian.deskclockwidgets.R
 import com.ian.deskclockwidgets.clock.ClockCategory
 import com.ian.deskclockwidgets.clock.ClockFaceRegistry
@@ -61,7 +60,6 @@ import com.ian.deskclockwidgets.data.AlarmBadgeDisplayMode
 import com.ian.deskclockwidgets.data.CalendarRepository
 import com.ian.deskclockwidgets.data.ClockToolTab
 import com.ian.deskclockwidgets.data.ClockToolsRepository
-import com.ian.deskclockwidgets.data.LockedWidgetTapAction
 import com.ian.deskclockwidgets.data.SmallWidgetContent
 import com.ian.deskclockwidgets.data.TimerBadgeDisplayMode
 import com.ian.deskclockwidgets.data.ToolBadgeAlign
@@ -114,13 +112,6 @@ class DeskClockGlanceWidget : GlanceAppWidget() {
                 putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
             }
-            val lockedOpenToolsIntent = ToolNotificationManager.buildOpenToolIntent(
-                ctx,
-                toolsSummary.entries.firstOrNull()?.targetTab ?: ClockToolTab.ALARM
-            )
-            val lockedOpenClockAppIntent = Intent(ctx, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            }
 
             val rootModifier = GlanceModifier
                 .fillMaxSize()
@@ -131,11 +122,7 @@ class DeskClockGlanceWidget : GlanceAppWidget() {
                     if (!config.isLocked) {
                         mod.clickable(actionStartActivity(editIntent))
                     } else {
-                        when (config.lockedTapAction) {
-                            LockedWidgetTapAction.OPEN_TOOLS -> mod.clickable(actionStartActivity(lockedOpenToolsIntent))
-                            LockedWidgetTapAction.OPEN_CLOCK_APP -> mod.clickable(actionStartActivity(lockedOpenClockAppIntent))
-                            LockedWidgetTapAction.DISABLED -> mod
-                        }
+                        mod
                     }
                 }
 

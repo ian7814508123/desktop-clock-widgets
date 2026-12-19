@@ -22,15 +22,6 @@ enum class SmallWidgetContent {
 }
 
 /**
- * 桌面小工具鎖定（isLocked = true）後，直接點擊時鐘區塊的行為
- */
-enum class LockedWidgetTapAction {
-    OPEN_TOOLS,      // 推薦預設：開啟鬧鐘／計時器／碼錶工具中心（改外觀請長按小工具 → 系統編輯鈕）
-    OPEN_CLOCK_APP,  // 開啟全螢幕桌面時鐘
-    DISABLED         // 完全停用點擊（純防誤觸）
-}
-
-/**
  * 工具狀態群組框內水平對齊方式
  */
 enum class ToolBadgeAlign {
@@ -115,7 +106,6 @@ data class WidgetInstanceConfig(
     val alarmBadgeDisplayMode: AlarmBadgeDisplayMode = AlarmBadgeDisplayMode.RING_TIME,
     val timerBadgeDisplayMode: TimerBadgeDisplayMode = TimerBadgeDisplayMode.REMAINING,
     // --- Phase 4：桌面 Widget 互動與工具快捷控制 ---
-    val lockedTapAction: LockedWidgetTapAction = LockedWidgetTapAction.OPEN_TOOLS,
     val alwaysShowToolLauncher: Boolean = false,             // 0 項運作中時於右下角常駐低調微縮工具入口（2x1 自動隱藏）
     val enableWidgetQuickToggle: Boolean = true,             // 單項計時器／碼錶膠囊旁顯示「暫停／繼續」零跳轉按鈕
     // --- Stage 2：模組化自由拖曳與縮放佈局 ---
@@ -263,10 +253,6 @@ class WidgetPreferencesRepository(private val context: Context) {
             try { TimerBadgeDisplayMode.valueOf(it) } catch (_: Exception) { null }
         } ?: TimerBadgeDisplayMode.REMAINING
 
-        val lockedTapAction = prefs[keyLockedTapAction(appWidgetId)]?.let {
-            try { LockedWidgetTapAction.valueOf(it) } catch (_: Exception) { null }
-        } ?: LockedWidgetTapAction.OPEN_TOOLS
-
         fun parseAlign(raw: String?, legacyEnd: Boolean?): ToolBadgeAlign {
             if (!raw.isNullOrBlank()) {
                 try { return ToolBadgeAlign.valueOf(raw) } catch (_: Exception) {}
@@ -354,7 +340,6 @@ class WidgetPreferencesRepository(private val context: Context) {
             toolBadgeScalePercent = (prefs[keyToolBadgeScale(appWidgetId)] ?: 100).coerceIn(80, 130),
             alarmBadgeDisplayMode = alarmDisplayMode,
             timerBadgeDisplayMode = timerDisplayMode,
-            lockedTapAction = lockedTapAction,
             alwaysShowToolLauncher = prefs[keyAlwaysShowToolLauncher(appWidgetId)] ?: false,
             enableWidgetQuickToggle = prefs[keyEnableWidgetQuickToggle(appWidgetId)] ?: true,
             useCustomLayout = prefs[keyUseCustomLayout(appWidgetId)] ?: false,
@@ -431,7 +416,6 @@ class WidgetPreferencesRepository(private val context: Context) {
             prefs[keyToolBadgeScale(appWidgetId)] = config.toolBadgeScalePercent.coerceIn(80, 130)
             prefs[keyAlarmBadgeDisplayMode(appWidgetId)] = config.alarmBadgeDisplayMode.name
             prefs[keyTimerBadgeDisplayMode(appWidgetId)] = config.timerBadgeDisplayMode.name
-            prefs[keyLockedTapAction(appWidgetId)] = config.lockedTapAction.name
             prefs[keyAlwaysShowToolLauncher(appWidgetId)] = config.alwaysShowToolLauncher
             prefs[keyEnableWidgetQuickToggle(appWidgetId)] = config.enableWidgetQuickToggle
             prefs[keyUseCustomLayout(appWidgetId)] = config.useCustomLayout
