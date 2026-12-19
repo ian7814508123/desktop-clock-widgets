@@ -44,7 +44,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
@@ -84,7 +83,6 @@ import com.ian.deskclockwidgets.UpcomingCalendarEvent
 import com.ian.deskclockwidgets.WeatherInfo
 import com.ian.deskclockwidgets.data.CalendarRepository
 import com.ian.deskclockwidgets.data.ClockToolTab
-import com.ian.deskclockwidgets.data.LockedWidgetTapAction
 import com.ian.deskclockwidgets.data.SmallWidgetContent
 import com.ian.deskclockwidgets.data.WeatherRepository
 import com.ian.deskclockwidgets.data.WidgetInstanceConfig
@@ -378,11 +376,7 @@ private fun WidgetGestureEditorScreen(
                 )
                 Text(
                     text = if (current.isLocked) {
-                        when (current.lockedTapAction) {
-                            LockedWidgetTapAction.OPEN_TOOLS -> stringResource(R.string.widget_editor_lock_on_tools)
-                            LockedWidgetTapAction.OPEN_CLOCK_APP -> stringResource(R.string.widget_editor_lock_on_app)
-                            LockedWidgetTapAction.DISABLED -> stringResource(R.string.widget_editor_lock_on_disabled)
-                        }
+                        stringResource(R.string.widget_editor_lock_on)
                     } else {
                         stringResource(R.string.widget_editor_lock_off)
                     },
@@ -906,16 +900,7 @@ private fun WidgetGestureEditorScreen(
             config = current,
             isSmallWidget = isSmallPreview,
             onConfigChange = { updated ->
-                // 若使用者開啟天氣/行事曆且尚未授權，立即請求權限
-                if (updated.showWeather && !current.showWeather) {
-                    val hasLoc = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
-                            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-                    if (!hasLoc) {
-                        locationPermissionLauncher.launch(
-                            arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
-                        )
-                    }
-                }
+                // 若使用者開啟行事曆且尚未授權，立即請求權限
                 if (updated.showCalendar && !current.showCalendar) {
                     val hasCal = ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
                     if (!hasCal) {
@@ -967,28 +952,10 @@ private fun WidgetSettingsDialog(
                 )
 
                 WidgetToggleRow(
-                    title = stringResource(R.string.pref_battery_title),
-                    subtitle = stringResource(R.string.pref_battery_desc),
-                    checked = config.showBattery,
-                    onCheckedChange = { onConfigChange(config.copy(showBattery = it)) }
-                )
-                WidgetToggleRow(
                     title = stringResource(R.string.pref_24h_title),
                     subtitle = if (config.is24Hour) stringResource(R.string.pref_24h_desc_on) else stringResource(R.string.pref_24h_desc_off),
                     checked = config.is24Hour,
                     onCheckedChange = { onConfigChange(config.copy(is24Hour = it)) }
-                )
-                WidgetToggleRow(
-                    title = stringResource(R.string.pref_corner_date_title),
-                    subtitle = stringResource(R.string.pref_corner_date_desc),
-                    checked = config.showCornerDate,
-                    onCheckedChange = { onConfigChange(config.copy(showCornerDate = it)) }
-                )
-                WidgetToggleRow(
-                    title = stringResource(R.string.pref_weather_title),
-                    subtitle = stringResource(R.string.pref_weather_desc),
-                    checked = config.showWeather,
-                    onCheckedChange = { onConfigChange(config.copy(showWeather = it)) }
                 )
                 if (config.showWeather) {
                     WidgetToggleRow(
@@ -1004,40 +971,6 @@ private fun WidgetSettingsDialog(
                     checked = config.showCalendar,
                     onCheckedChange = { onConfigChange(config.copy(showCalendar = it)) }
                 )
-
-                // 方案 A：鎖定後點擊行為設定
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = stringResource(R.string.widget_locked_tap_section_title),
-                    color = Color(0xFF81C7D4),
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    text = stringResource(R.string.widget_locked_tap_hint),
-                    color = Color(0xFF9A9AA6),
-                    fontSize = 11.5.sp
-                )
-                listOf(
-                    LockedWidgetTapAction.OPEN_TOOLS to stringResource(R.string.widget_locked_tap_open_tools),
-                    LockedWidgetTapAction.OPEN_CLOCK_APP to stringResource(R.string.widget_locked_tap_open_app),
-                    LockedWidgetTapAction.DISABLED to stringResource(R.string.widget_locked_tap_disabled)
-                ).forEach { (action, label) ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onConfigChange(config.copy(lockedTapAction = action)) }
-                            .padding(vertical = 3.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        RadioButton(
-                            selected = config.lockedTapAction == action,
-                            onClick = { onConfigChange(config.copy(lockedTapAction = action)) }
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(text = label, color = Color.White, fontSize = 14.sp)
-                    }
-                }
 
                 Spacer(modifier = Modifier.height(6.dp))
                 Button(
