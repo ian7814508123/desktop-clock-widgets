@@ -60,10 +60,79 @@ object ClockFaceBitmapRenderer {
         return bitmap
     }
 
+    private const val RAFM_OUTLINE_COLOR: Int = 0xFFFEFEFE.toInt()
+
+    /**
+     * 各 RAFM 向量字元的原始填色（與 res/drawable/rafm_*.xml 內層 path fillColor 一致）。
+     * 因為 RAFM 每個數字預設底色不同（如 2 為亮黃 #FBE251、5 為深紅 #E61D4C），
+     * 必須依各字元實際底色做雙色投影，才能讓每個數字都精準還原目標自訂色，
+     * 避免亮色字元（如 2、6、8、冒號）被過度混白呈現灰白／淡色。
+     */
+    private fun getRafmBaseFillColor(resId: Int): Int = when (resId) {
+        R.drawable.rafm_0 -> 0xFF4284F4.toInt()
+        R.drawable.rafm_1 -> 0xFFE87A90.toInt()
+        R.drawable.rafm_2 -> 0xFFFBE251.toInt()
+        R.drawable.rafm_3 -> 0xFF4AC7B4.toInt()
+        R.drawable.rafm_4 -> 0xFF9490CE.toInt()
+        R.drawable.rafm_5 -> 0xFFE61D4C.toInt()
+        R.drawable.rafm_6 -> 0xFFFBBC04.toInt()
+        R.drawable.rafm_7 -> 0xFF86C166.toInt()
+        R.drawable.rafm_8 -> 0xFFE8C18B.toInt()
+        R.drawable.rafm_9 -> 0xFF8648C4.toInt()
+        R.drawable.rafm_cl -> 0xFFB5B5B5.toInt()
+        R.drawable.rafm_am -> 0xFF81C7D4.toInt()
+        R.drawable.rafm_pm -> 0xFF5DAC81.toInt()
+        else -> 0xFF4284F4.toInt()
+    }
+
+    /**
+     * RGB 空間雙色向量圖專用 ColorMatrix 濾鏡：
+     * 將像素 RGB 向量投影到 (srcColor1 - srcColor0) 方向，
+     * 使 srcColor0 精準映射到 targetColor0、srcColor1 精準映射到 targetColor1，
+     * 並保留反鋸齒邊緣與 Alpha 通道。即使 srcColor1 亮度接近白色（如亮黃 #FBE251），
+     * 在 RGB 空間仍有足夠色距，不會產生色偏或被混白。
+     */
+    private fun createRgbDuotoneColorFilter(
+        srcColor0: Int,
+        srcColor1: Int,
+        targetColor0: Int,
+        targetColor1: Int
+    ): ColorFilter {
+        val sr0 = Color.red(srcColor0).toFloat()
+        val sg0 = Color.green(srcColor0).toFloat()
+        val sb0 = Color.blue(srcColor0).toFloat()
+        val dx = Color.red(srcColor1).toFloat() - sr0
+        val dy = Color.green(srcColor1).toFloat() - sg0
+        val dz = Color.blue(srcColor1).toFloat() - sb0
+        val lenSq = (dx * dx + dy * dy + dz * dz).let { if (it < 1f) 1f else it }
+
+        val wx = dx / lenSq
+        val wy = dy / lenSq
+        val wz = dz / lenSq
+        val bias = -(wx * sr0 + wy * sg0 + wz * sb0)
+
+        val tr0 = Color.red(targetColor0).toFloat()
+        val tg0 = Color.green(targetColor0).toFloat()
+        val tb0 = Color.blue(targetColor0).toFloat()
+        val dtr = Color.red(targetColor1).toFloat() - tr0
+        val dtg = Color.green(targetColor1).toFloat() - tg0
+        val dtb = Color.blue(targetColor1).toFloat() - tb0
+
+        val matrix = ColorMatrix(
+            floatArrayOf(
+                dtr * wx, dtr * wy, dtr * wz, 0f, tr0 + dtr * bias,
+                dtg * wx, dtg * wy, dtg * wz, 0f, tg0 + dtg * bias,
+                dtb * wx, dtb * wy, dtb * wz, 0f, tb0 + dtb * bias,
+                0f, 0f, 0f, 1f, 0f
+            )
+        )
+        return ColorMatrixColorFilter(matrix)
+    }
+
     /**
      * 雙色向量圖專用 ColorMatrix 濾鏡：
      * 依原始像素亮度在 [lum0 -> targetColor0] 與 [lum1 -> targetColor1] 間做線性映射，
-     * 完整保留 Alpha 通道與反鋸齒邊緣（用於翻頁卡片底＋數字、RAFM 白框＋字體）。
+     * 完整保留 Alpha 通道與反鋸齒邊緣（用於翻頁卡片底＋數字）。
      */
     private fun createDuotoneColorFilter(
         lum0: Float,
@@ -153,11 +222,11 @@ object ClockFaceBitmapRenderer {
         val primaryColor = config.clockPrimaryColorArgb
         val secondaryColor = config.clockSecondaryColorArgb
 
-        fun makeDigitalFilter(targetColor: Int): ColorFilter? = when {
+        fun makeDigitalFilter(targetColor: Int, resId: Int): ColorFilter? = when {
             targetColor == WIDGET_COLOR_DEFAULT -> null
-            stylePrefix == "rafm" -> createDuotoneColorFilter(
-                lum0 = 254f,
-                lum1 = 125f,
+            stylePrefix == "rafm" -> createRgbDuotoneColorFilter(
+                srcColor0 = RAFM_OUTLINE_COLOR,
+                srcColor1 = getRafmBaseFillColor(resId),
                 targetColor0 = Color.WHITE,
                 targetColor1 = targetColor
             )
@@ -174,11 +243,6 @@ object ClockFaceBitmapRenderer {
             else -> WIDGET_COLOR_DEFAULT
         }
 
-        val filterHour = makeDigitalFilter(hourColor)
-        val filterColon = makeDigitalFilter(colonColor)
-        val filterMin = makeDigitalFilter(minColor)
-        val filterAmPm = makeDigitalFilter(amPmColor)
-
         val shadowFilter = if (config.textShadowEnabled) {
             PorterDuffColorFilter(Color.argb(120, 0, 0, 0), PorterDuff.Mode.SRC_IN)
         } else null
@@ -193,12 +257,13 @@ object ClockFaceBitmapRenderer {
             } else {
                 centerY - drawH / 2f
             }
-            val filter = when (item.slot) {
-                1 -> filterHour
-                2 -> filterColon
-                3 -> filterMin
-                else -> filterAmPm
+            val slotColor = when (item.slot) {
+                1 -> hourColor
+                2 -> colonColor
+                3 -> minColor
+                else -> amPmColor
             }
+            val filter = makeDigitalFilter(slotColor, item.resId)
             if (shadowFilter != null) {
                 ContextCompat.getDrawable(context, item.resId)?.mutate()?.apply {
                     colorFilter = shadowFilter
@@ -908,6 +973,16 @@ object ClockFaceBitmapRenderer {
         return Color.argb(alpha, Color.red(baseRgb), Color.green(baseRgb), Color.blue(baseRgb))
     }
 
+    const val TOOL_PILL_BASE_WIDTH_DP = 68f
+    const val TOOL_PILL_BASE_HEIGHT_DP = 22f
+    const val TOOL_QUICK_TOGGLE_BASE_SIZE_DP = 22f
+    const val TOOL_QUICK_TOGGLE_GAP_DP = 4f
+    const val TOOL_CIRCLE_BASE_SIZE_DP = 24f
+    const val TOOL_CIRCLE_GAP_DP = 4f
+    const val TOOL_MULTI_MAX_SLOTS = 3
+    const val TOOL_MULTI_BASE_WIDTH_DP =
+        TOOL_MULTI_MAX_SLOTS * TOOL_CIRCLE_BASE_SIZE_DP + (TOOL_MULTI_MAX_SLOTS - 1) * TOOL_CIRCLE_GAP_DP
+
     /**
      * 繪製即時 Chronometer 膠囊專用「純外框＋獨立底板填色」底圖，避免外層主色滲透導致文字難辨。
      */
@@ -923,8 +998,8 @@ object ClockFaceBitmapRenderer {
     ): Bitmap {
         val scale = scalePercent.coerceIn(60, 320) / 100f
         val d = density.coerceIn(1.5f, 4f)
-        val heightPx = (22f * d * scale).roundToInt().coerceIn(24, 260)
-        val widthPx = (68f * d * scale).roundToInt().coerceAtLeast(heightPx * 2)
+        val heightPx = (TOOL_PILL_BASE_HEIGHT_DP * d * scale).roundToInt().coerceIn(24, 320)
+        val widthPx = (TOOL_PILL_BASE_WIDTH_DP * d * scale).roundToInt().coerceAtLeast(heightPx * 2)
         val strokeW = (1.3f * d * scale).coerceAtLeast(2f)
         val margin = strokeW / 2f + 0.5f * d
 
@@ -1006,7 +1081,7 @@ object ClockFaceBitmapRenderer {
     ): Bitmap {
         val scale = scalePercent.coerceIn(60, 320) / 100f
         val d = density.coerceIn(1.5f, 4f)
-        val sizePx = (24f * d * scale).roundToInt().coerceIn(32, 260)
+        val sizePx = (TOOL_CIRCLE_BASE_SIZE_DP * d * scale).roundToInt().coerceIn(32, 320)
         val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
         canvas.drawColor(Color.TRANSPARENT)
@@ -1066,13 +1141,16 @@ object ClockFaceBitmapRenderer {
     ): Bitmap {
         val scale = scalePercent.coerceIn(60, 320) / 100f
         val d = density.coerceIn(1.5f, 4f)
-        val heightPx = (22f * d * scale).roundToInt().coerceIn(24, 260)
+        val heightPx = (TOOL_PILL_BASE_HEIGHT_DP * d * scale).roundToInt().coerceIn(24, 320)
+        val widthPx = (TOOL_PILL_BASE_WIDTH_DP * d * scale).roundToInt().coerceAtLeast(heightPx * 2)
         val strokeW = (1.3f * d * scale).coerceAtLeast(2f)
-        val margin = strokeW / 2f + if (textShadowEnabled) 1.5f * d else 0.5f * d
+        // 與 renderToolLivePillBackdropBitmap 採用完全一致的 margin，確保進行中／暫停／鬧鐘膠囊外框像素級等大
+        val margin = strokeW / 2f + 0.5f * d
 
+        val baseTextSize = 11f * d * scale
         val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = accentColorArgb
-            textSize = 11f * d * scale
+            textSize = baseTextSize
             typeface = android.graphics.Typeface.create(
                 android.graphics.Typeface.MONOSPACE,
                 android.graphics.Typeface.BOLD
@@ -1081,14 +1159,17 @@ object ClockFaceBitmapRenderer {
                 setShadowLayer(2f * d, 0f, 1f * d, Color.argb(160, 0, 0, 0))
             }
         }
-        val textW = textPaint.measureText(labelText)
         val iconSize = (13f * d * scale).roundToInt().coerceAtLeast(14)
-        val padH = 6.5f * d * scale
+        val padH = 5.5f * d * scale
         val gap = 4.5f * d * scale
+        val maxContentW = (widthPx - (margin + padH) * 2f).coerceAtLeast(iconSize.toFloat() + gap + 8f)
+        val maxTextW = (maxContentW - iconSize - gap).coerceAtLeast(8f)
+        var textW = textPaint.measureText(labelText)
+        if (textW > maxTextW && textW > 0f) {
+            textPaint.textSize = (baseTextSize * (maxTextW / textW)).coerceAtLeast(6.5f * d)
+            textW = textPaint.measureText(labelText)
+        }
         val contentW = iconSize + gap + textW
-        val measuredWidthPx = (margin * 2f + padH * 2f + contentW).roundToInt()
-        val targetWidthPx = (68f * d * scale).roundToInt()
-        val widthPx = maxOf(measuredWidthPx, targetWidthPx, heightPx * 2)
 
         val bmp = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888).apply {
             this.density = context.resources.displayMetrics.densityDpi

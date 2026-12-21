@@ -418,12 +418,15 @@ private fun ModularAppearancePreview(
             }
         }
 
-        // 3. 電量模組
+        // 3. 電量模組（與桌面同樣結合模組框尺寸與外觀「字體大小」滑桿）
         if (showBattery) {
             val batB = layout.battery
             val batW = (batB.w * canvasW).coerceAtLeast(20f)
             val batH = (batB.h * canvasH).coerceAtLeast(14f)
-            val batScalePct = ((batH / 16f) * 100f).roundToInt().coerceIn(80, 220)
+            val dateUserFactor = config.dateScalePercent.coerceIn(80, 140) / 140f
+            val targetBatW = (batW * dateUserFactor).coerceAtLeast(16f)
+            val targetBatH = (batH * dateUserFactor).coerceAtLeast(10f)
+            val batScalePct = ((targetBatH / 16f) * 100f).roundToInt().coerceIn(60, 320)
             val batBmp = remember(
                 batteryState.level, batteryState.isCharging, isLightBg,
                 config.dateTextColorArgb, batScalePct, config.textShadowEnabled
@@ -455,17 +458,20 @@ private fun ModularAppearancePreview(
                     bitmap = batBmp.asImageBitmap(),
                     contentDescription = "Battery Preview",
                     contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.size(targetBatW.dp, targetBatH.dp)
                 )
             }
         }
 
-        // 4. 日期模組
+        // 4. 日期模組（與桌面同樣結合模組框尺寸與外觀「字體大小」滑桿）
         if (showCornerDate) {
             val dateB = layout.date
             val dateW = (dateB.w * canvasW).coerceAtLeast(28f)
             val dateH = (dateB.h * canvasH).coerceAtLeast(16f)
-            val dateScalePct = ((dateH / 18f) * 100f).roundToInt().coerceIn(80, 220)
+            val dateUserFactor = config.dateScalePercent.coerceIn(80, 140) / 140f
+            val targetDateW = (dateW * dateUserFactor).coerceAtLeast(20f)
+            val targetDateH = (dateH * dateUserFactor).coerceAtLeast(12f)
+            val dateScalePct = ((targetDateH / 18f) * 100f).roundToInt().coerceIn(60, 320)
             val dateBmp = remember(dateStr, dateTextColorArgb, dateScalePct, config.textShadowEnabled) {
                 ClockFaceBitmapRenderer.renderDateBadgeBitmap(
                     dateText = dateStr,
@@ -492,7 +498,7 @@ private fun ModularAppearancePreview(
                     bitmap = dateBmp.asImageBitmap(),
                     contentDescription = dateStr,
                     contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.size(targetDateW.dp, targetDateH.dp)
                 )
             }
         }
@@ -502,11 +508,19 @@ private fun ModularAppearancePreview(
             val toolB = layout.toolGroup
             val toolW = (toolB.w * canvasW).coerceAtLeast(28f)
             val toolH = (toolB.h * canvasH).coerceAtLeast(20f)
+            val anyQuickToggle = config.timerQuickToggleEnabled || config.stopwatchQuickToggleEnabled
+            val singlePillBaseW = if (anyQuickToggle) {
+                ClockFaceBitmapRenderer.TOOL_PILL_BASE_WIDTH_DP +
+                    ClockFaceBitmapRenderer.TOOL_QUICK_TOGGLE_GAP_DP +
+                    ClockFaceBitmapRenderer.TOOL_QUICK_TOGGLE_BASE_SIZE_DP
+            } else {
+                ClockFaceBitmapRenderer.TOOL_PILL_BASE_WIDTH_DP
+            }
             val requiredBaseW = when (toolBadgePreviewMode) {
-                ToolBadgePreviewMode.IDLE_LAUNCHER -> 22f
-                ToolBadgePreviewMode.ALARM -> 68f
-                ToolBadgePreviewMode.TIMER -> if (config.timerQuickToggleEnabled) 94f else 68f
-                ToolBadgePreviewMode.STOPWATCH -> if (config.stopwatchQuickToggleEnabled) 94f else 68f
+                ToolBadgePreviewMode.IDLE_LAUNCHER -> ClockFaceBitmapRenderer.TOOL_PILL_BASE_HEIGHT_DP
+                ToolBadgePreviewMode.ALARM,
+                ToolBadgePreviewMode.TIMER,
+                ToolBadgePreviewMode.STOPWATCH -> singlePillBaseW
             }
             val previewAlign = when (toolBadgePreviewMode) {
                 ToolBadgePreviewMode.IDLE_LAUNCHER -> config.launcherBadgeAlign
@@ -635,7 +649,10 @@ private fun ModularAppearancePreview(
                                 bitmap = pillBmp.asImageBitmap(),
                                 contentDescription = "Tool Pill Preview",
                                 contentScale = ContentScale.Fit,
-                                modifier = Modifier.height((22f * fitScale).dp)
+                                modifier = Modifier.size(
+                                    (ClockFaceBitmapRenderer.TOOL_PILL_BASE_WIDTH_DP * fitScale).dp,
+                                    (ClockFaceBitmapRenderer.TOOL_PILL_BASE_HEIGHT_DP * fitScale).dp
+                                )
                             )
                             if (toggleBmp != null) {
                                 Image(
@@ -961,7 +978,10 @@ private fun AppearanceClockPanePreview(
                                 bitmap = pillBmp.asImageBitmap(),
                                 contentDescription = "Tool Pill Preview",
                                 contentScale = ContentScale.Fit,
-                                modifier = Modifier.height((22f * badgeScale).dp)
+                                modifier = Modifier.size(
+                                    (ClockFaceBitmapRenderer.TOOL_PILL_BASE_WIDTH_DP * badgeScale).dp,
+                                    (ClockFaceBitmapRenderer.TOOL_PILL_BASE_HEIGHT_DP * badgeScale).dp
+                                )
                             )
                             if (toggleBmp != null) {
                                 Image(

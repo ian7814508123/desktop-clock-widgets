@@ -43,7 +43,10 @@ android {
     }
 }
 
-// WFF 錶面為純宣告式資源包（hasCode=false），排除 AGP 9 內建自動引入的 kotlin-stdlib 以避免產生無用 classes.dex
+// WFF 錶面為純宣告式資源包（hasCode=false），僅於編譯／執行期 classpath 排除 AGP 9 內建自動引入的 kotlin-stdlib
+// 以避免產生無用 classes.dex，避免誤刪 lintClassPath 導致 lintVitalAnalyzeRelease 崩潰
 configurations.configureEach {
-    exclude(group = "org.jetbrains.kotlin")
+    if (name.endsWith("RuntimeClasspath") || name.endsWith("CompileClasspath")) {
+        exclude(group = "org.jetbrains.kotlin")
+    }
 }
