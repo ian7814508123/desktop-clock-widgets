@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="watch_face_name">DeskClock 桌面時鐘錶面</string>
+
+    <string name="style_config_name">錶盤風格</string>
+    <string name="style_tk_name">TK 數位</string>
+    <string name="style_abw_name">ABW 類比</string>
+    <string name="style_pp_name">PP 翻頁</string>
+
+    <string name="color_config_name">主題配色</string>
+    <string name="color_cyan">晴空青</string>
+    <string name="color_white">純淨白</string>
+    <string name="color_amber">琥珀橘</string>
+    <string name="color_emerald">森薄荷</string>
+    <string name="color_coral">珊瑚紅</string>
+    <string name="color_lavender">薰衣草</string>
+
+    <string name="slot_top_name">上方資訊插槽</string>
+    <string name="slot_bottom_name">下方資訊插槽</string>
+    <string name="slot_top_right_name">右上弧形插槽</string>
+    <string name="slot_bottom_right_name">右下弧形插槽</string>
+    <string name="slot_bottom_left_name">左下弧形插槽</string>
+    <string name="slot_top_left_name">左上弧形插槽</string>
+</resources>

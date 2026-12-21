@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-feature android:name="android.hardware.type.watch" />
+
+    <application
+        android:allowBackup="false"
+        android:hasCode="false"
+        android:icon="@drawable/watch_face_preview"
+        android:label="@string/watch_face_name">
+
+        <!-- 獨立手錶錶面，不強制依賴手機端 App -->
+        <meta-data
+            android:name="com.google.android.wearable.standalone"
+            android:value="true" />
+
+        <!-- Watch Face Format v1：完整向下相容 Wear OS 4 / 5 / 6 與各品牌手錶 -->
+        <property
+            android:name="com.google.wear.watchface.format.version"
+            android:value="1" />
+    </application>
+
+</manifest>

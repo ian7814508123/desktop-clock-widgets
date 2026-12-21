@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="watch_face_name">DeskClock ウォッチフェイス</string>
+
+    <string name="style_config_name">スタイル</string>
+    <string name="style_tk_name">TK デジタル</string>
+    <string name="style_abw_name">ABW アナログ</string>
+    <string name="style_pp_name">PP フリップ</string>
+
+    <string name="color_config_name">アクセントカラー</string>
+    <string name="color_cyan">スカイシアン</string>
+    <string name="color_white">ピュアホワイト</string>
+    <string name="color_amber">アンバー</string>
+    <string name="color_emerald">エメラルド</string>
+    <string name="color_coral">コーラル</string>
+    <string name="color_lavender">ラベンダー</string>
+
+    <string name="slot_top_name">上部コンプリケーション</string>
+    <string name="slot_bottom_name">下部コンプリケーション</string>
+    <string name="slot_top_right_name">右上アークスロット</string>
+    <string name="slot_bottom_right_name">右下アークスロット</string>
+    <string name="slot_bottom_left_name">左下アークスロット</string>
+    <string name="slot_top_left_name">左上アークスロット</string>
+</resources>
