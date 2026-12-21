@@ -16,7 +16,7 @@
 <div align="center">
 
 <a href="https://github.com/ian7814508123/desktop-clock-widgets/releases/">
-  <img src="https://img.shields.io/badge/下載最新版本_APK-81C7D4?style=for-the-badge&logo=android&logoColor=5DAC81&labelColor=81C7D4" alt="Download APK" style="height: 64px !important; max-height: 64px !important;" height="64" />
+  <img src="docs/download-apk.svg" alt="Download APK" style="height: 64px !important; max-height: 64px !important;" height="64" />
 </a>
 
 </div>
