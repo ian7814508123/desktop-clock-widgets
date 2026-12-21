@@ -16,7 +16,7 @@
 <div align="center">
 
 <a href="https://github.com/ian7814508123/desktop-clock-widgets/releases/">
-  <img src="docs/download-apk.svg" alt="Download APK" style="height: 64px !important; max-height: 64px !important;" height="64" />
+  <img src="docs/download-app.svg" alt="Download APK" style="height: 64px !important; max-height: 64px !important;" height="64" />
 </a>
 
 </div>
