@@ -23,5 +23,5 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "DeskClockWidgets"
-include(":app")
+include(":app", ":wear-watchface")
  

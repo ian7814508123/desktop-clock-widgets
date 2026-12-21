@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="watch_face_name">DeskClock Watch Face</string>
+
+    <string name="style_config_name">Clock Style</string>
+    <string name="style_tk_name">TK Digital</string>
+    <string name="style_abw_name">ABW Analog</string>
+    <string name="style_pp_name">PP Flip</string>
+
+    <string name="color_config_name">Accent Color</string>
+    <string name="color_cyan">Sky Cyan</string>
+    <string name="color_white">Pure White</string>
+    <string name="color_amber">Warm Amber</string>
+    <string name="color_emerald">Mint Emerald</string>
+    <string name="color_coral">Sunset Coral</string>
+    <string name="color_lavender">Soft Lavender</string>
+
+    <string name="slot_top_name">Top Complication</string>
+    <string name="slot_bottom_name">Bottom Complication</string>
+    <string name="slot_top_right_name">Top-Right Arc</string>
+    <string name="slot_bottom_right_name">Bottom-Right Arc</string>
+    <string name="slot_bottom_left_name">Bottom-Left Arc</string>
+    <string name="slot_top_left_name">Top-Left Arc</string>
+</resources>
