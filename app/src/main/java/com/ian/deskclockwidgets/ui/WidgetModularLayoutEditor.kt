@@ -247,10 +247,14 @@ fun WidgetModularLayoutCanvas(
                 onUpdateBounds = { newBounds ->
                     latestOnLayoutChange(latestLayout.withBounds(WidgetModuleType.BATTERY, newBounds))
                 }
-            ) { _, _ ->
+            ) { boxW, boxH ->
+                val dateUserFactor = config.dateScalePercent.coerceIn(80, 140) / 140f
+                val targetBatW = (boxW * dateUserFactor).coerceAtLeast(16f)
+                val targetBatH = (boxH * dateUserFactor).coerceAtLeast(10f)
+                val batScalePct = ((targetBatH / 16f) * 100f).roundToInt().coerceIn(60, 320)
                 val batBmp = remember(
                     batteryState.level, batteryState.isCharging, isLightAnalog, bgAlpha,
-                    config.dateTextColorArgb, config.dateScalePercent, config.textShadowEnabled
+                    config.dateTextColorArgb, batScalePct, config.textShadowEnabled
                 ) {
                     ClockFaceBitmapRenderer.renderBatteryBadgeBitmap(
                         level = batteryState.level,
@@ -258,7 +262,7 @@ fun WidgetModularLayoutCanvas(
                         isLightBg = isLightAnalog && bgAlpha >= 0.45f,
                         density = density,
                         overrideTextColorArgb = config.dateTextColorArgb,
-                        scalePercent = config.dateScalePercent,
+                        scalePercent = batScalePct,
                         textShadowEnabled = config.textShadowEnabled
                     )
                 }
@@ -267,7 +271,7 @@ fun WidgetModularLayoutCanvas(
                         bitmap = batBmp.asImageBitmap(),
                         contentDescription = "Battery Module",
                         contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier.size(targetBatW.dp, targetBatH.dp)
                     )
                 }
             }
@@ -287,12 +291,16 @@ fun WidgetModularLayoutCanvas(
                 onUpdateBounds = { newBounds ->
                     latestOnLayoutChange(latestLayout.withBounds(WidgetModuleType.DATE, newBounds))
                 }
-            ) { _, _ ->
-                val dateBmp = remember(dateStr, dateTextColorArgb, config.dateScalePercent, config.textShadowEnabled) {
+            ) { boxW, boxH ->
+                val dateUserFactor = config.dateScalePercent.coerceIn(80, 140) / 140f
+                val targetDateW = (boxW * dateUserFactor).coerceAtLeast(20f)
+                val targetDateH = (boxH * dateUserFactor).coerceAtLeast(12f)
+                val dateScalePct = ((targetDateH / 18f) * 100f).roundToInt().coerceIn(60, 320)
+                val dateBmp = remember(dateStr, dateTextColorArgb, dateScalePct, config.textShadowEnabled) {
                     ClockFaceBitmapRenderer.renderDateBadgeBitmap(
                         dateText = dateStr,
                         textColorArgb = dateTextColorArgb,
-                        scalePercent = config.dateScalePercent,
+                        scalePercent = dateScalePct,
                         textShadowEnabled = config.textShadowEnabled,
                         density = density
                     )
@@ -302,7 +310,7 @@ fun WidgetModularLayoutCanvas(
                         bitmap = dateBmp.asImageBitmap(),
                         contentDescription = "Date Module",
                         contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier.size(targetDateW.dp, targetDateH.dp)
                     )
                 }
             }
@@ -324,8 +332,14 @@ fun WidgetModularLayoutCanvas(
                 }
             ) { boxW, boxH ->
                 val isLightBg = isLightAnalog && bgAlpha >= 0.45f
-                val showQuickToggle = config.timerQuickToggleEnabled
-                val requiredBaseW = if (showQuickToggle) 94f else 68f
+                val showQuickToggle = config.timerQuickToggleEnabled || config.stopwatchQuickToggleEnabled
+                val requiredBaseW = if (showQuickToggle) {
+                    ClockFaceBitmapRenderer.TOOL_PILL_BASE_WIDTH_DP +
+                        ClockFaceBitmapRenderer.TOOL_QUICK_TOGGLE_GAP_DP +
+                        ClockFaceBitmapRenderer.TOOL_QUICK_TOGGLE_BASE_SIZE_DP
+                } else {
+                    ClockFaceBitmapRenderer.TOOL_PILL_BASE_WIDTH_DP
+                }
                 val fitScale = minOf(boxH / 22f, boxW / requiredBaseW).coerceIn(0.60f, 3.20f)
                 val renderScalePct = (fitScale * 100f).roundToInt().coerceIn(60, 320)
                 val accent = remember(

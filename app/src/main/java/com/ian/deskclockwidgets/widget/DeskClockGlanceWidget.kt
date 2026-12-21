@@ -266,12 +266,15 @@ class DeskClockGlanceWidget : GlanceAppWidget() {
                 }
             }
 
-            // 3. 電量模組（依模組框高度自由縮放，跳脫滑桿上限）
+            // 3. 電量模組（結合模組框大小與外觀「字體大小」80%~140% 滑桿等比縮放）
             if (batteryInfo != null) {
                 val batB = layout.battery
                 val batW = (batB.w * availW).coerceAtLeast(24f)
                 val batH = (batB.h * availH).coerceAtLeast(14f)
-                val batScalePct = ((batH / 16f) * 100f).roundToInt().coerceIn(80, 320)
+                val dateUserFactor = config.dateScalePercent.coerceIn(80, 140) / 140f
+                val targetBatW = (batW * dateUserFactor).coerceAtLeast(18f)
+                val targetBatH = (batH * dateUserFactor).coerceAtLeast(10f)
+                val batScalePct = ((targetBatH / 16f) * 100f).roundToInt().coerceIn(60, 320)
                 val batBmp = ClockFaceBitmapRenderer.renderBatteryBadgeBitmap(
                     level = batteryInfo.first,
                     isCharging = batteryInfo.second,
@@ -295,19 +298,22 @@ class DeskClockGlanceWidget : GlanceAppWidget() {
                             provider = ImageProvider(batBmp),
                             contentDescription = "Battery",
                             contentScale = ContentScale.Fit,
-                            modifier = GlanceModifier.fillMaxSize()
+                            modifier = GlanceModifier.size(targetBatW.dp, targetBatH.dp)
                         )
                     }
                 }
             }
 
-            // 4. 日期模組（依模組框高度自由縮放，跳脫滑桿上限）
+            // 4. 日期模組（結合模組框大小與外觀「字體大小」80%~140% 滑桿等比縮放）
             if (config.showCornerDate) {
                 val dateB = layout.date
                 val dateW = (dateB.w * availW).coerceAtLeast(36f)
                 val dateH = (dateB.h * availH).coerceAtLeast(16f)
                 val dateStr = SimpleDateFormat("EEEE, M月d日", Locale.getDefault()).format(Date())
-                val dateScalePct = ((dateH / 18f) * 100f).roundToInt().coerceIn(80, 320)
+                val dateUserFactor = config.dateScalePercent.coerceIn(80, 140) / 140f
+                val targetDateW = (dateW * dateUserFactor).coerceAtLeast(20f)
+                val targetDateH = (dateH * dateUserFactor).coerceAtLeast(12f)
+                val dateScalePct = ((targetDateH / 18f) * 100f).roundToInt().coerceIn(60, 320)
                 val dateBmp = ClockFaceBitmapRenderer.renderDateBadgeBitmap(
                     dateText = dateStr,
                     textColorArgb = dateTextColorArgb,
@@ -329,7 +335,7 @@ class DeskClockGlanceWidget : GlanceAppWidget() {
                             provider = ImageProvider(dateBmp),
                             contentDescription = dateStr,
                             contentScale = ContentScale.Fit,
-                            modifier = GlanceModifier.fillMaxSize()
+                            modifier = GlanceModifier.size(targetDateW.dp, targetDateH.dp)
                         )
                     }
                 }
@@ -341,11 +347,27 @@ class DeskClockGlanceWidget : GlanceAppWidget() {
                 val toolW = (toolB.w * availW).coerceAtLeast(36f)
                 val toolH = (toolB.h * availH).coerceAtLeast(20f)
                 val single = toolsSummary.singleEntry
+                val anyQuickToggleEnabled = config.timerQuickToggleEnabled || config.stopwatchQuickToggleEnabled
+                val singlePillBaseW = if (anyQuickToggleEnabled) {
+                    ClockFaceBitmapRenderer.TOOL_PILL_BASE_WIDTH_DP +
+                        ClockFaceBitmapRenderer.TOOL_QUICK_TOGGLE_GAP_DP +
+                        ClockFaceBitmapRenderer.TOOL_QUICK_TOGGLE_BASE_SIZE_DP
+                } else {
+                    ClockFaceBitmapRenderer.TOOL_PILL_BASE_WIDTH_DP
+                }
+                val isMultiTools = toolsSummary.entries.size >= 2
+                // 統一規則：
+                // 1) 單項工具（鬧鐘／計時／碼錶，不論 active/pause）使用相同基準寬高，確保膠囊大小完全一致
+                // 2) 多項工具（2 項或 3 項）一律依 3 項基準寬度與 24dp 圓形直徑計算縮放，確保 2 項與 3 項圓形大小完全一致
                 val requiredBaseWidthDp = when {
-                    toolsSummary.isEmpty -> 22f
-                    toolsSummary.entries.size >= 2 -> toolsSummary.entries.size * 24f + (toolsSummary.entries.size - 1) * 4f
-                    single != null && config.toolQuickToggleFor(single.kind) -> 94f
-                    else -> 68f
+                    toolsSummary.isEmpty -> ClockFaceBitmapRenderer.TOOL_PILL_BASE_HEIGHT_DP
+                    isMultiTools -> ClockFaceBitmapRenderer.TOOL_MULTI_BASE_WIDTH_DP
+                    else -> singlePillBaseW
+                }
+                val requiredBaseHeightDp = if (isMultiTools) {
+                    ClockFaceBitmapRenderer.TOOL_CIRCLE_BASE_SIZE_DP
+                } else {
+                    ClockFaceBitmapRenderer.TOOL_PILL_BASE_HEIGHT_DP
                 }
                 val alignMode = when {
                     toolsSummary.isEmpty -> config.launcherBadgeAlign
@@ -357,7 +379,7 @@ class DeskClockGlanceWidget : GlanceAppWidget() {
                     ToolBadgeAlign.CENTER -> Alignment.Center
                     ToolBadgeAlign.END -> Alignment.CenterEnd
                 }
-                val maxByHeight = (toolH / 22f) * 100f
+                val maxByHeight = (toolH / requiredBaseHeightDp) * 100f
                 val maxByWidth = (toolW / requiredBaseWidthDp) * 100f
                 val effectiveToolScale = minOf(maxByHeight, maxByWidth).roundToInt().coerceIn(60, 320)
                 Box(
@@ -826,7 +848,7 @@ class DeskClockGlanceWidget : GlanceAppWidget() {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     toolsSummary.entries.forEachIndexed { idx, entry ->
                         if (idx > 0) {
-                            Spacer(modifier = GlanceModifier.width(4.dp))
+                            Spacer(modifier = GlanceModifier.width((ClockFaceBitmapRenderer.TOOL_CIRCLE_GAP_DP * scale).dp))
                         }
                         val accentArgb = ClockFaceBitmapRenderer.resolveToolAccentColorArgb(
                             kind = entry.kind,
@@ -848,7 +870,7 @@ class DeskClockGlanceWidget : GlanceAppWidget() {
                         val openIntent = ToolNotificationManager.buildOpenToolIntent(ctx, entry.targetTab)
                         Box(
                             modifier = GlanceModifier
-                                .size((24f * scale).dp)
+                                .size((ClockFaceBitmapRenderer.TOOL_CIRCLE_BASE_SIZE_DP * scale).dp)
                                 .clickable(actionStartActivity(openIntent)),
                             contentAlignment = Alignment.Center
                         ) {
