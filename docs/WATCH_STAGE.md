@@ -91,23 +91,23 @@
 ## 七、分階段待辦清單（TODO）
 
 ### Stage 1：基礎設定拆分與弧形排版修正
-- [ ] 將 `watchface.xml` 的 `theme_color` 拆分為獨立的 `clock_color`（時鐘色彩）與 `complication_color`（複雜功能色彩）。
-- [ ] 修正四角落弧形插槽（特別是左上角 `slotId="6"`）`<TextCircular>` 角度跨度與內圈半徑，解決 5 位數（如 `3,457`）與長文字（`3,457 | 34 | 235`）裁切問題。
-- [ ] 新增 `complication_size`（精巧 / 標準 / 放大），動態切換弧形粗度、圖示大小與字體大小。
-- [ ] 補齊 `en`、`zh-TW`、`zh-CN`、`ja` 四語系新增設定項目字串。
+- [x] 將 `watchface.xml` 的 `theme_color` 拆分為獨立的 `clock_color`（時鐘色彩）與 `complication_color`（複雜功能色彩）。
+- [x] 修正四角落弧形插槽（特別是左上角 `slotId="6"`）`<TextCircular>` 角度跨度與內圈半徑，解決 5 位數（如 `3,457`）與長文字（`3,457 | 34 | 235`）裁切問題，並修正進度條運算式為標準 `[COMPLICATION.RANGED_VALUE_VALUE]`。
+- [x] 新增 `complication_size`（精巧 / 標準 / 放大），動態切換弧形底槽粗度、圖示大小與字體大小。
+- [x] 補齊 `en`、`zh-TW`、`zh-CN`、`ja` 四語系新增設定項目字串。
 
 ### Stage 2：4 種數據視覺化樣式實作
-- [ ] 實作「漸層進度」弧形模板（底槽 + `<LinearGradient>` 加粗弧線 + 內圈文字）。
-- [ ] 實作「百分比（分段刻度）」弧形模板（`<Stroke dashIntervals>` 底層暗刻度 + 上層高亮刻度）。
-- [ ] 實作「程度（圓點游標）」弧形模板（半透明弧形軌道 + 依比例旋轉的圓點 `<Ellipse>`）。
-- [ ] 優化「三項數據／長文字」弧形模板（端點圖示 + 寬角度正向文字）。
-- [ ] 新增 `complication_style`（自動 / 漸層 / 分段百分比 / 程度圓點），讓四個角落插槽皆支援自動匹配與手動覆寫。
+- [x] 實作「漸層進度」弧形模板（底槽 + `<LinearGradient>` 加粗弧線 + 內圈文字）。
+- [x] 實作「百分比（分段刻度）」弧形模板（`<Stroke dashIntervals>` 底層暗刻度 + 上層高亮刻度）。
+- [x] 實作「程度（圓點游標）」弧形模板（半透明弧形軌道 + 依比例旋轉的圓點 `<Ellipse>`）。
+- [x] 優化「三項數據／長文字」弧形模板（端點圖示 + 寬角度正向文字）。
+- [x] 新增 `complication_style`（自動 / 漸層 / 分段百分比 / 程度圓點），讓四個角落插槽皆支援自動匹配與手動覆寫。
 
 ### Stage 3：雙 Flavor 向下相容與背景照片（WFF v4 + WFF v1）
-- [ ] 於 `wear-watchface/build.gradle.kts` 建立 `wff4`（`minSdk = 36`, WFF v4）與 `wff1`（`minSdk = 33`, WFF v1）兩個 Product Flavors。
-- [ ] 在 `wff4` 版 `watchface.xml` 加入 `<PhotosConfiguration configType="MULTIPLE">` 支援相簿照片上傳、裁切編輯與 AOD 隱藏；並啟用 `GOAL_PROGRESS` 與 `RANGED_VALUE_TYPE == "RATING"` 自動視覺化切換。
-- [ ] 在 `wff1` 版 `watchface.xml` 加入 `background_style` 內建多款深色／漸層底圖。
-- [ ] 更新 `.github/workflows/android-ci-release.yml`，於 Release Tag 自動編譯並上傳 `deskclockwidgets-watch-wff4.apk` 與 `deskclockwidgets-watch-wff1.apk`。
+- [x] 於 `wear-watchface/build.gradle.kts` 建立 `wff4`（`minSdk = 36`, WFF v4）與 `wff1`（`minSdk = 33`, WFF v1）兩個 Product Flavors。
+- [x] 在 `wff4` 版 `watchface.xml` 加入 `<PhotosConfiguration configType="MULTIPLE">` 支援相簿照片上傳、裁切編輯與 AOD 隱藏；並啟用 `GOAL_PROGRESS` 與 `RANGED_VALUE_TYPE == "RATING"` 自動視覺化切換。
+- [x] 在 `wff1` 版 `watchface.xml` 加入 `background_style` 內建多款深色／漸層底圖。
+- [x] 更新 `.github/workflows/android-ci-release.yml`，於 Release Tag 自動編譯並上傳 `deskclockwidgets-watch-wff4.apk` 與 `deskclockwidgets-watch-wff1.apk`。
 
 ### Stage 4：實機驗收清單
 - [ ] **Samsung Galaxy Watch（Wear OS 6 / One UI 8）**：驗證 `wff4` 在 Galaxy Wearable 中可正常上傳並編輯背景照片、獨立切換時鐘色彩與複雜功能色彩、切換複雜功能大小。

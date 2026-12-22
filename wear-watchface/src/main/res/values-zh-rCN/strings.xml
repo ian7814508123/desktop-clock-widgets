@@ -2,11 +2,20 @@
 <resources>
     <string name="watch_face_name">DeskClock 桌面时钟表盘</string>
 
-    <string name="style_config_name">表盘风格</string>
+    <string name="bg_photo_config_name">背景照片</string>
+    <string name="bg_style_config_name">背景风格</string>
+    <string name="bg_style_black">纯粹黑</string>
+    <string name="bg_style_navy">深海蓝</string>
+    <string name="bg_style_forest">暗夜绿</string>
+    <string name="bg_style_plum">暮光紫</string>
+
+    <string name="style_config_name">时钟类型</string>
     <string name="style_tk_name">TK 数字</string>
     <string name="style_abw_name">ABW 指针</string>
     <string name="style_pp_name">PP 翻页</string>
 
+    <string name="clock_color_config_name">时钟色彩</string>
+    <string name="complication_color_config_name">复杂功能色彩</string>
     <string name="color_config_name">主题配色</string>
     <string name="color_cyan">晴空青</string>
     <string name="color_white">纯净白</string>
@@ -14,6 +23,17 @@
     <string name="color_emerald">森薄荷</string>
     <string name="color_coral">珊瑚红</string>
     <string name="color_lavender">薰衣草</string>
+
+    <string name="complication_size_config_name">复杂功能大小</string>
+    <string name="complication_size_compact">精巧</string>
+    <string name="complication_size_standard">标准</string>
+    <string name="complication_size_large">放大</string>
+
+    <string name="complication_style_config_name">进度条样式</string>
+    <string name="complication_style_auto">自动（按数据类型）</string>
+    <string name="complication_style_gradient">渐变进度</string>
+    <string name="complication_style_segmented">百分比刻度</string>
+    <string name="complication_style_rating">程度圆点</string>
 
     <string name="slot_top_name">顶部信息槽</string>
     <string name="slot_bottom_name">底部信息槽</string>

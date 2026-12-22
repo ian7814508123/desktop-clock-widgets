@@ -2,11 +2,20 @@
 <resources>
     <string name="watch_face_name">DeskClock ウォッチフェイス</string>
 
-    <string name="style_config_name">スタイル</string>
+    <string name="bg_photo_config_name">背景写真</string>
+    <string name="bg_style_config_name">背景スタイル</string>
+    <string name="bg_style_black">ピュアブラック</string>
+    <string name="bg_style_navy">ミッドナイトネイビー</string>
+    <string name="bg_style_forest">ディープフォレスト</string>
+    <string name="bg_style_plum">トワイライトプラム</string>
+
+    <string name="style_config_name">時計スタイル</string>
     <string name="style_tk_name">TK デジタル</string>
     <string name="style_abw_name">ABW アナログ</string>
     <string name="style_pp_name">PP フリップ</string>
 
+    <string name="clock_color_config_name">時計カラー</string>
+    <string name="complication_color_config_name">コンプリケーションカラー</string>
     <string name="color_config_name">アクセントカラー</string>
     <string name="color_cyan">スカイシアン</string>
     <string name="color_white">ピュアホワイト</string>
@@ -14,6 +23,17 @@
     <string name="color_emerald">エメラルド</string>
     <string name="color_coral">コーラル</string>
     <string name="color_lavender">ラベンダー</string>
+
+    <string name="complication_size_config_name">コンプリケーションサイズ</string>
+    <string name="complication_size_compact">コンパクト</string>
+    <string name="complication_size_standard">標準</string>
+    <string name="complication_size_large">大きめ</string>
+
+    <string name="complication_style_config_name">進捗バーのスタイル</string>
+    <string name="complication_style_auto">自動（データ種別）</string>
+    <string name="complication_style_gradient">グラデーション進捗</string>
+    <string name="complication_style_segmented">目盛りパーセント</string>
+    <string name="complication_style_rating">ドット指標</string>
 
     <string name="slot_top_name">上部コンプリケーション</string>
     <string name="slot_bottom_name">下部コンプリケーション</string>
