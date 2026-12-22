@@ -158,17 +158,17 @@ jobs:
           generate_release_notes: true
 ```
 
-- [ ] 本機生成 `release.jks`（`*.jks`、`*.keystore` 已加入 `.gitignore`）。
-- [ ] 至 GitHub Repository 設定 4 組 Actions Secrets（`KEYSTORE_BASE64`、`KEYSTORE_PASSWORD`、`KEY_ALIAS`、`KEY_PASSWORD`）。
+- [x] 本機生成 `release.jks`（`*.jks`、`*.keystore` 已加入 `.gitignore`）。
+- [x] 至 GitHub Repository 設定 4 組 Actions Secrets（`KEYSTORE_BASE64`、`KEYSTORE_PASSWORD`、`KEY_ALIAS`、`KEY_PASSWORD`）。
 - [x] 更新 `app/build.gradle.kts` 的 `signingConfigs`（已完成 `applicationId` 更換為 `com.ian.deskclockwidgets`）。
 - [x] 建立根目錄 `.github/workflows/android-ci-release.yml`（推送 `v*` Tag 即可自動編譯簽章並建立 GitHub Release）。
-- [ ] （選填）於設定頁接回新版 `AuthorConfig.GITHUB_REPO` 的版本更新檢查按鈕。
+- [x] （選填）於設定頁接回新版 `AuthorConfig.GITHUB_REPO` 的版本更新檢查按鈕（已於 `AppUpdateSection.kt` 實作並於 `MainActivity.kt` 啟用）。
 
 ---
 
 ### 3. 桌面 Widget 每分鐘精準刷新機制
 目前 `DeskClockGlanceWidget` 透過離屏 Bitmap 呈現 8 款自訂錶盤，但 Android `appwidget-provider` 的 `updatePeriodMillis` 最小間隔為 30 分鐘。
-- [ ] 實作精準整分刷新排程（建議結合 `AlarmManager` 整分對齊 + `BroadcastReceiver` 監聽螢幕喚醒 `ACTION_SCREEN_ON` 與系統時間變更 `ACTION_TIME_CHANGED` / `ACTION_TIMEZONE_CHANGED`），只在螢幕亮起時更新桌面時鐘 Bitmap，兼顧時間精準與省電。
+- [ ] 實作精準整分刷新排程（已完成 `WidgetClockScheduler.kt` 的 `AlarmManager` 整分對齊 + `ClockTickReceiver` 監聽時間／時區／日期／開機／套件更新；尚缺 `ACTION_SCREEN_ON` 螢幕喚醒補刷）。
 - [ ] 監聽電量與充電狀態變化，在開啟「顯示電量」的 Widget 上即時刷新電池圖示。
 
 ---
@@ -185,7 +185,7 @@ jobs:
 - [ ] 將 `MainActivity.kt` 中仍殘留的內嵌天氣／日曆查詢函式統一改為呼叫 `WeatherRepository` 與 `CalendarRepository`，消除重複程式碼。
 - [ ] 將 `MainActivity.kt`（目前仍超過 5,000 行）依職責拆分為 `ui/clock/`、`ui/side/`、`ui/settings/` 等獨立檔案。
 - [ ] 修正 4 份 `strings.xml` 中 `layout_dual_left` / `layout_dual_right` 的 `formatted="false"` 編譯警告。
-- [ ] 清理不再使用的舊社群圖示資源（`ic_youtube`、`ic_facebook`、`ic_instagram`、`ic_github`、`ic_bilibili`）。
+- [x] 清理不再使用的舊社群圖示資源（`ic_youtube`、`ic_facebook`、`ic_instagram`、`ic_github`、`ic_bilibili`）。
 
 ---
 
