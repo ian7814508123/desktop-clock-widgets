@@ -14,10 +14,10 @@
             android:name="com.google.android.wearable.standalone"
             android:value="true" />
 
-        <!-- Watch Face Format v1：完整向下相容 Wear OS 4 / 5 / 6 與各品牌手錶 -->
+        <!-- Watch Face Format 版本由 Product Flavor 注入：wff1 (Wear OS 4/5/6) / wff4 (Wear OS 6+) -->
         <property
             android:name="com.google.wear.watchface.format.version"
-            android:value="1" />
+            android:value="${wffVersion}" />
     </application>
 
 </manifest>

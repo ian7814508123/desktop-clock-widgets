@@ -16,6 +16,22 @@ android {
         versionName = providers.environmentVariable("APP_VERSION_NAME").orNull?.takeIf { it.isNotBlank() } ?: "1.0.0"
     }
 
+    flavorDimensions += "wff"
+    productFlavors {
+        create("wff1") {
+            dimension = "wff"
+            minSdk = 33
+            targetSdk = 34
+            manifestPlaceholders["wffVersion"] = "1"
+        }
+        create("wff4") {
+            dimension = "wff"
+            minSdk = 36
+            targetSdk = 36
+            manifestPlaceholders["wffVersion"] = "4"
+        }
+    }
+
     signingConfigs {
         create("release") {
             val keystoreFile = file("../release.jks").takeIf { it.exists() }
