@@ -2,6 +2,8 @@
 
 <img width="128" alt="DeskClockWidgets Icon" src="docs/app_icon_anim.svg" />
 
+
+
 # DeskClockWidgets
 
 [繁體中文](#繁體中文) | [简体中文](#简体中文) | [English](#english) | [🙏 致謝 (Credits)](#-致謝--credits) | 
@@ -98,5 +100,17 @@ This project is derived from **[LinzinDeskClock](https://github.com/linzin86/Lin
 Special thanks to the original author for the watch face designs, split-panel layout, OLED anti-burn-in shader, and foldable hinge-sensing architecture that made `DeskClockWidgets` possible.
 
 ---
+
+<table>
+  <tr>
+    <td align="center" valign="middle">
+      <img alt="Wear Clock" src="docs/watch_anim.svg" width="128" height="128"  />
+    </td>
+    <td align="left" valign="middle">
+      <h3>正在登陸 WearOS ......</h3>
+    </td>
+  </tr>
+</table>
+
 
 </div>

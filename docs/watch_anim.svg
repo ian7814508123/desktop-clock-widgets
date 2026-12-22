@@ -1,0 +1,65 @@
+<svg id="wear-clock" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="128" height="128">
+  <defs>
+    <radialGradient id="watchFaceGrad" cx="50%" cy="40%" r="60%">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="100%" stop-color="#0B1120"/>
+    </radialGradient>
+    <linearGradient id="bezelGrad" x1="0" y1="0" x2="108" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#475569"/>
+      <stop offset="50%" stop-color="#1E293B"/>
+      <stop offset="100%" stop-color="#334155"/>
+    </linearGradient>
+    <linearGradient id="strapGrad" x1="0" y1="0" x2="108" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="50%" stop-color="#1E293B"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+  </defs>
+  <style>
+    .hand {
+      transform-origin: 54px 54px;
+    }
+
+    /* 8秒慢速循環：停留在 10:10 (時針 305deg、分針 420deg) */
+    @keyframes moveHour {
+      0% { transform: rotate(0deg); }
+      35%, 85% { transform: rotate(305deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    @keyframes moveMinute {
+      0% { transform: rotate(0deg); }
+      35%, 85% { transform: rotate(420deg); }
+      100% { transform: rotate(720deg); }
+    }
+
+    #hour-hand {
+      animation: moveHour 8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    }
+
+    #minute-hand {
+      animation: moveMinute 8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    }
+  </style>
+<!--錶帶-->
+  <path d="M36 4 H72 L70 22 H38 Z" fill="url(#strapGrad)"/>
+  <path d="M38 86 H70 L72 104 H36 Z" fill="url(#strapGrad)"/>
+<!--錶冠與按鈕-->
+  <rect x="89.5" y="48" width="5.5" height="12" rx="2" fill="#475569" stroke="#64748B" stroke-width="0.6"/>
+  <rect x="88" y="65" width="3.5" height="7" rx="1.2" transform="rotate(24 88 65)" fill="#334155"/>
+<!--錶殼與錶面-->
+  <circle cx="54" cy="54" r="37" fill="url(#bezelGrad)" stroke="#64748B" stroke-width="1"/>
+  <circle cx="54" cy="54" r="33.5" fill="#020617"/>
+  <circle cx="54" cy="54" r="31.5" fill="url(#watchFaceGrad)"/>
+  <circle cx="54" cy="54" r="24" fill="none" stroke="#F8FAFC" stroke-width="4.2"/>
+<!--時針-->
+  <g id="hour-hand" class="hand">
+    <line x1="54" y1="54" x2="54" y2="41.5" stroke="#F8FAFC" stroke-width="5" stroke-linecap="round"/>
+  </g>
+<!--分針-->
+  <g id="minute-hand" class="hand">
+    <line x1="54" y1="54" x2="54" y2="35.5" stroke="#38BDF8" stroke-width="4.2" stroke-linecap="round"/>
+  </g>
+<!--中心軸心-->
+  <circle cx="54" cy="54" r="3.8" fill="#F8FAFC"/>
+</svg>
