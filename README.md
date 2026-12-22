@@ -1,6 +1,6 @@
 <div align="center">
 
-<img width="128" alt="DeskClockWidgets Icon" src="docs/app_icon.png" />
+<img width="128" alt="DeskClockWidgets Icon" src="docs/app_icon_anim.svg" />
 
 # DeskClockWidgets
 

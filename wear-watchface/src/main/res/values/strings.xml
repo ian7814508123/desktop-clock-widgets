@@ -2,11 +2,20 @@
 <resources>
     <string name="watch_face_name">DeskClock Watch Face</string>
 
+    <string name="bg_photo_config_name">Background Photo</string>
+    <string name="bg_style_config_name">Background</string>
+    <string name="bg_style_black">Pure Black</string>
+    <string name="bg_style_navy">Midnight Navy</string>
+    <string name="bg_style_forest">Deep Forest</string>
+    <string name="bg_style_plum">Twilight Plum</string>
+
     <string name="style_config_name">Clock Style</string>
     <string name="style_tk_name">TK Digital</string>
     <string name="style_abw_name">ABW Analog</string>
     <string name="style_pp_name">PP Flip</string>
 
+    <string name="clock_color_config_name">Clock Color</string>
+    <string name="complication_color_config_name">Complication Color</string>
     <string name="color_config_name">Accent Color</string>
     <string name="color_cyan">Sky Cyan</string>
     <string name="color_white">Pure White</string>
@@ -14,6 +23,17 @@
     <string name="color_emerald">Mint Emerald</string>
     <string name="color_coral">Sunset Coral</string>
     <string name="color_lavender">Soft Lavender</string>
+
+    <string name="complication_size_config_name">Complication Size</string>
+    <string name="complication_size_compact">Compact</string>
+    <string name="complication_size_standard">Standard</string>
+    <string name="complication_size_large">Large</string>
+
+    <string name="complication_style_config_name">Progress Style</string>
+    <string name="complication_style_auto">Auto (By Data Type)</string>
+    <string name="complication_style_gradient">Gradient Bar</string>
+    <string name="complication_style_segmented">Segmented Ticks</string>
+    <string name="complication_style_rating">Rating Dot</string>
 
     <string name="slot_top_name">Top Complication</string>
     <string name="slot_bottom_name">Bottom Complication</string>

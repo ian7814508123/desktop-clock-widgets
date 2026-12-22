@@ -61,6 +61,8 @@ jobs:
           echo "$KEYSTORE_BASE64" | base64 -d > app/release.jks
           ./gradlew assembleRelease --no-configuration-cache
           mv app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/deskclockwidgets.apk
+          mv wear-watchface/build/outputs/apk/wff4/release/wear-watchface-wff4-release.apk wear-watchface/build/outputs/apk/wff4/release/deskclockwidgets-watch-wff4.apk
+          mv wear-watchface/build/outputs/apk/wff1/release/wear-watchface-wff1-release.apk wear-watchface/build/outputs/apk/wff1/release/deskclockwidgets-watch-wff1.apk
 
       - name: Upload R8 Mapping Artifact
         if: startsWith(github.ref, 'refs/tags/v')
@@ -74,5 +76,8 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: app/build/outputs/apk/release/deskclockwidgets.apk
+          files: |
+            app/build/outputs/apk/release/deskclockwidgets.apk
+            wear-watchface/build/outputs/apk/wff4/release/deskclockwidgets-watch-wff4.apk
+            wear-watchface/build/outputs/apk/wff1/release/deskclockwidgets-watch-wff1.apk
           generate_release_notes: true
