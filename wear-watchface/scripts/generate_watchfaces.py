@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import math
 import os
+import re
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 
@@ -29,6 +30,35 @@ GOAL_RATIO = (
     "clamp(([COMPLICATION.GOAL_PROGRESS_TARGET_VALUE] &gt; 0) ? "
     "([COMPLICATION.GOAL_PROGRESS_VALUE] / [COMPLICATION.GOAL_PROGRESS_TARGET_VALUE]) : 0, 0, 1)"
 )
+
+# AOD 省電策略：常亮模式只保留時間（數字或指針），隱藏 AM/PM、錶盤刻度與所有複雜功能，
+# 以降低 OLED 亮像素比例。設為 False 可恢復 AOD 顯示複雜功能與 AM/PM。
+AOD_TIME_ONLY = True
+
+# ABW 類比秒針平滑掃動頻率（WFF 允許 2 / 5 / 10 / 15 / SYNC_TO_DEVICE），越低越省電
+SECOND_HAND_SWEEP_HZ = "5"
+
+# ABW 指針已裁切為緊貼內容的小圖：(x, y, width, height)，旋轉中心維持在錶盤中心 (225, 225)
+HAND_BOXES = {
+    "abw_hand_hour": (211, 110, 28, 136),
+    "abw_hand_hour_aod": (212, 110, 26, 132),
+    "abw_hand_minute": (218, 60, 14, 186),
+    "abw_hand_minute_aod": (216, 62, 18, 180),
+    "abw_hand_second": (216, 44, 18, 218),
+}
+
+
+def hand_attrs(resource: str) -> str:
+    x, y, w, h = HAND_BOXES[resource]
+    pivot_x = (CX - x) / w
+    pivot_y = (CY - y) / h
+    return (
+        f'resource="{resource}" x="{x}" y="{y}" width="{w}" height="{h}" '
+        f'pivotX="{pivot_x:.6g}" pivotY="{pivot_y:.6g}"'
+    )
+
+
+AOD_AMPM_ALPHA = "0" if AOD_TIME_ONLY else "110"
 
 COLOR_OPTIONS = [
     ("0", "color_cyan", "#81C7D4"),
@@ -235,6 +265,14 @@ def render_bitmap_fonts() -> str:
         f'            <Character name="{i}" resource="pp_{i}_d" width="108" height="72" />'
         for i in range(10)
     )
+    pp_u_aod_chars = "\n".join(
+        f'            <Character name="{i}" resource="pp_{i}_u_aod" width="108" height="72" />'
+        for i in range(10)
+    )
+    pp_d_aod_chars = "\n".join(
+        f'            <Character name="{i}" resource="pp_{i}_d_aod" width="108" height="72" />'
+        for i in range(10)
+    )
     return f"""    <!-- 離線光柵化高解析度數字字型，確保 Wear OS 全版本相容 -->
     <BitmapFonts>
         <BitmapFont name="tk_font">
@@ -247,6 +285,15 @@ def render_bitmap_fonts() -> str:
 
         <BitmapFont name="pp_lower_font">
 {pp_d_chars}
+        </BitmapFont>
+
+        <!-- PP AOD 專用：僅保留白色數字筆畫（去除灰色翻頁卡片），大幅降低常亮模式亮像素 -->
+        <BitmapFont name="pp_upper_aod_font">
+{pp_u_aod_chars}
+        </BitmapFont>
+
+        <BitmapFont name="pp_lower_aod_font">
+{pp_d_aod_chars}
         </BitmapFont>
     </BitmapFonts>"""
 
@@ -306,7 +353,7 @@ def render_background_layer(is_wff4: bool) -> str:
 
 
 def render_clock_styles() -> str:
-    return """        <!-- 三款錶盤主體（隨 clock_style 切換，色彩由獨立 clock_color 控制） -->
+    return f"""        <!-- 三款錶盤主體（隨 clock_style 切換，色彩由獨立 clock_color 控制） -->
         <ListConfiguration id="clock_style">
 
             <!-- 1. TK 數位錶盤 -->
@@ -352,28 +399,24 @@ def render_clock_styles() -> str:
                     </Expressions>
                     <Compare expression="is_12h_am">
                         <PartImage x="200" y="138" width="50" height="24" tintColor="[CONFIGURATION.clock_color]" alpha="210">
-                            <Variant mode="AMBIENT" target="alpha" value="110" />
+                            <Variant mode="AMBIENT" target="alpha" value="{AOD_AMPM_ALPHA}" />
                             <Image resource="tk_am" />
                         </PartImage>
                     </Compare>
                     <Compare expression="is_12h_pm">
                         <PartImage x="200" y="138" width="50" height="24" tintColor="[CONFIGURATION.clock_color]" alpha="210">
-                            <Variant mode="AMBIENT" target="alpha" value="110" />
+                            <Variant mode="AMBIENT" target="alpha" value="{AOD_AMPM_ALPHA}" />
                             <Image resource="tk_pm" />
                         </PartImage>
                     </Compare>
                 </Condition>
             </ListOption>
 
-            <!-- 2. ABW 經典類比錶盤（互動暖黃底板 + 秒針套用 clock_color + AOD 防烙印） -->
+            <!-- 2. ABW 經典類比錶盤（互動暖黃底板 + 秒針套用 clock_color；AOD 僅保留時針與分針） -->
             <ListOption id="1">
                 <PartImage x="0" y="0" width="450" height="450">
                     <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Image resource="abw_dial_bg" />
-                </PartImage>
-                <PartImage x="0" y="0" width="450" height="450" alpha="0">
-                    <Variant mode="AMBIENT" target="alpha" value="255" />
-                    <Image resource="abw_dial_aod" />
                 </PartImage>
 
                 <Group name="abw_numerals_active" x="0" y="0" width="450" height="450">
@@ -384,40 +427,32 @@ def render_clock_styles() -> str:
                     <PartImage x="30" y="200" width="54" height="50"><Image resource="abw_9" /></PartImage>
                 </Group>
 
-                <Group name="abw_numerals_aod" x="0" y="0" width="450" height="450" alpha="0">
-                    <Variant mode="AMBIENT" target="alpha" value="180" />
-                    <PartImage x="198" y="34" width="54" height="50"><Image resource="abw_12_aod" /></PartImage>
-                    <PartImage x="366" y="200" width="54" height="50"><Image resource="abw_3_aod" /></PartImage>
-                    <PartImage x="198" y="366" width="54" height="50"><Image resource="abw_6_aod" /></PartImage>
-                    <PartImage x="30" y="200" width="54" height="50"><Image resource="abw_9_aod" /></PartImage>
-                </Group>
-
                 <AnalogClock x="0" y="0" width="450" height="450">
-                    <HourHand resource="abw_hand_hour" x="0" y="0" width="450" height="450" pivotX="0.5" pivotY="0.5">
+                    <HourHand {hand_attrs("abw_hand_hour")}>
                         <Variant mode="AMBIENT" target="alpha" value="0" />
                     </HourHand>
-                    <HourHand resource="abw_hand_hour_aod" x="0" y="0" width="450" height="450" pivotX="0.5" pivotY="0.5" alpha="0" tintColor="[CONFIGURATION.clock_color]">
+                    <HourHand {hand_attrs("abw_hand_hour_aod")} alpha="0" tintColor="[CONFIGURATION.clock_color]">
                         <Variant mode="AMBIENT" target="alpha" value="255" />
                     </HourHand>
 
-                    <MinuteHand resource="abw_hand_minute" x="0" y="0" width="450" height="450" pivotX="0.5" pivotY="0.5">
+                    <MinuteHand {hand_attrs("abw_hand_minute")}>
                         <Variant mode="AMBIENT" target="alpha" value="0" />
                     </MinuteHand>
-                    <MinuteHand resource="abw_hand_minute_aod" x="0" y="0" width="450" height="450" pivotX="0.5" pivotY="0.5" alpha="0" tintColor="[CONFIGURATION.clock_color]">
+                    <MinuteHand {hand_attrs("abw_hand_minute_aod")} alpha="0" tintColor="[CONFIGURATION.clock_color]">
                         <Variant mode="AMBIENT" target="alpha" value="255" />
                     </MinuteHand>
 
-                    <SecondHand resource="abw_hand_second" x="0" y="0" width="450" height="450" pivotX="0.5" pivotY="0.5" tintColor="[CONFIGURATION.clock_color]">
-                        <Sweep frequency="15" />
+                    <SecondHand {hand_attrs("abw_hand_second")} tintColor="[CONFIGURATION.clock_color]">
+                        <Sweep frequency="{SECOND_HAND_SWEEP_HZ}" />
                         <Variant mode="AMBIENT" target="alpha" value="0" />
                     </SecondHand>
                 </AnalogClock>
             </ListOption>
 
-            <!-- 3. PP 經典翻頁錶盤（支援 clock_color 著色） -->
+            <!-- 3. PP 經典翻頁錶盤（支援 clock_color 著色；AOD 切換為無卡片的純數字字型） -->
             <ListOption id="2">
                 <Group name="pp_flip_group" x="0" y="0" width="450" height="450">
-                    <Variant mode="AMBIENT" target="alpha" value="135" />
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
 
                     <DigitalClock x="0" y="0" width="450" height="450">
                         <TimeText x="36" y="167" width="174" height="56" format="hh" hourFormat="SYNC_TO_DEVICE" align="CENTER">
@@ -439,6 +474,29 @@ def render_clock_styles() -> str:
                     </PartImage>
                 </Group>
 
+                <Group name="pp_flip_group_aod" x="0" y="0" width="450" height="450" alpha="0">
+                    <Variant mode="AMBIENT" target="alpha" value="150" />
+
+                    <DigitalClock x="0" y="0" width="450" height="450">
+                        <TimeText x="36" y="167" width="174" height="56" format="hh" hourFormat="SYNC_TO_DEVICE" align="CENTER">
+                            <BitmapFont family="pp_upper_aod_font" size="56" color="[CONFIGURATION.clock_color]" />
+                        </TimeText>
+                        <TimeText x="36" y="226" width="174" height="56" format="hh" hourFormat="SYNC_TO_DEVICE" align="CENTER">
+                            <BitmapFont family="pp_lower_aod_font" size="56" color="[CONFIGURATION.clock_color]" />
+                        </TimeText>
+                        <TimeText x="240" y="167" width="174" height="56" format="mm" align="CENTER">
+                            <BitmapFont family="pp_upper_aod_font" size="56" color="[CONFIGURATION.clock_color]" />
+                        </TimeText>
+                        <TimeText x="240" y="226" width="174" height="56" format="mm" align="CENTER">
+                            <BitmapFont family="pp_lower_aod_font" size="56" color="[CONFIGURATION.clock_color]" />
+                        </TimeText>
+                    </DigitalClock>
+
+                    <PartImage x="213" y="192" width="24" height="66" tintColor="[CONFIGURATION.clock_color]">
+                        <Image resource="pp_cl" />
+                    </PartImage>
+                </Group>
+
                 <Condition>
                     <Expressions>
                         <Expression name="pp_12h_am">([IS_24_HOUR_MODE] == 0) &amp;&amp; ([AMPM_STATE] == 0)</Expression>
@@ -446,13 +504,13 @@ def render_clock_styles() -> str:
                     </Expressions>
                     <Compare expression="pp_12h_am">
                         <PartImage x="198" y="138" width="54" height="24" alpha="220" tintColor="[CONFIGURATION.clock_color]">
-                            <Variant mode="AMBIENT" target="alpha" value="110" />
+                            <Variant mode="AMBIENT" target="alpha" value="{AOD_AMPM_ALPHA}" />
                             <Image resource="pp_am" />
                         </PartImage>
                     </Compare>
                     <Compare expression="pp_12h_pm">
                         <PartImage x="198" y="138" width="54" height="24" alpha="220" tintColor="[CONFIGURATION.clock_color]">
-                            <Variant mode="AMBIENT" target="alpha" value="110" />
+                            <Variant mode="AMBIENT" target="alpha" value="{AOD_AMPM_ALPHA}" />
                             <Image resource="pp_pm" />
                         </PartImage>
                     </Compare>
@@ -930,6 +988,14 @@ def render_arc_slot(slot: ArcSlotSpec, is_wff4: bool) -> str:
         </ComplicationSlot>"""
 
 
+AMBIENT_ALPHA_RE = re.compile(r'(<Variant mode="AMBIENT" target="alpha" value=")\d+(" />)')
+
+
+def hide_in_ambient(block: str) -> str:
+    """將區塊內所有 AMBIENT alpha 變體設為 0，使其於 AOD 完全不顯示。"""
+    return AMBIENT_ALPHA_RE.sub(r"\g<1>0\g<2>", block)
+
+
 def build_watchface_xml(is_wff4: bool) -> str:
     top_slot = render_capsule_slot(
         slot_id=1,
@@ -954,6 +1020,10 @@ def build_watchface_xml(is_wff4: bool) -> str:
         is_wff4=is_wff4,
     )
     arc_blocks = "\n\n".join(render_arc_slot(slot, is_wff4) for slot in ARC_SLOTS)
+    if AOD_TIME_ONLY:
+        top_slot = hide_in_ambient(top_slot)
+        bottom_slot = hide_in_ambient(bottom_slot)
+        arc_blocks = hide_in_ambient(arc_blocks)
 
     return f"""<?xml version="1.0" encoding="utf-8"?>
 <WatchFace width="450" height="450" clipShape="CIRCLE">
@@ -1014,6 +1084,14 @@ def validate_xml(xml_text: str, label: str, strings_path: str, drawable_dir: str
     scene = root.find("Scene")
     assert scene is not None
     check_no_nested_list(scene)
+
+    if AOD_TIME_ONLY:
+        for slot in scene.iter("ComplicationSlot"):
+            for v in slot.iter("Variant"):
+                if v.attrib.get("mode") == "AMBIENT" and v.attrib.get("target") == "alpha":
+                    assert v.attrib.get("value") == "0", (
+                        f"{label}: complication slot {slot.attrib.get('slotId')} still visible in AOD"
+                    )
     print(f"[OK] {label}: XML well-formed, all string/drawable refs valid, no nested ListConfiguration")
 
 
